@@ -337,6 +337,12 @@
   --swatch-choco-accent: #a8704b;
   --swatch-strawberry-bg: #fff0f3;
   --swatch-strawberry-accent: #f48fa6;
+  /* Each app theme's own --map-ground: a picked cover colour's deep tone,
+     the same as the cover drawn in that theme with no colour picked. */
+  --swatch-banana-ground: #f7b736;
+  --swatch-matcha-ground: #8fb35a;
+  --swatch-choco-ground: #b07c58;
+  --swatch-strawberry-ground: #f27b97;
   --swatch-custard-bg: #fdf3d8;
   --swatch-custard-accent: #a8692a;
   --swatch-yellow-bg: #fff8d6;
@@ -8779,6 +8785,16 @@ button:disabled {
   scrollbar-width: none;
   /* Clear of the bottom row's big button. */
   padding: 0 14px 132px;
+  /* The TODAY tile gives way so the first row of groups sits whole above the
+     big camera button on a phone (2026-12-04): what's left of the screen
+     after the top gap, the row (a 10:9 cover + the name line), the bottom
+     row and a little air, between 240px and 360px. */
+  --group-row-h: calc((min(100vw - 28px, 560px) - 14px) / 2 * 0.9 + 72px);
+  --today-h: clamp(
+    240px,
+    calc(100dvh - var(--safe-bottom) - 124px - 76px - 20px - var(--group-row-h) - 16px),
+    360px
+  );
 }
 
 /* Test build (2026-10-19): no WE NOW title — a full-width TODAY tile, about
@@ -8800,8 +8816,7 @@ button:disabled {
 .today-tile {
   position: relative;
   width: 100%;
-  height: min(50dvh, 420px);
-  min-height: 280px;
+  height: var(--today-h, 420px);
   /* No cover: dressed as TODAY is (2026-10-19) — the day's theme page colour
      (it wears the theme itself, .theme-scope), its pattern and its 꾸미기.
      Open, so a ping's picker can rise over the top edge. */
@@ -8824,6 +8839,10 @@ button:disabled {
 
   .we-now > .we-now__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .we-now {
+    --today-h: min(50dvh, 420px);
   }
 }
 
@@ -8898,7 +8917,8 @@ button:disabled {
 /* The day's real drawing (DayPings) in the space under TODAY. */
 .today-tile__pings {
   position: absolute;
-  top: 92px;
+  /* Higher on a short tile, under a smaller TODAY. */
+  top: clamp(66px, calc(var(--today-h, 420px) * 0.22), 92px);
   right: 0;
   bottom: 24px;
   left: 0;
@@ -8907,7 +8927,7 @@ button:disabled {
 }
 
 .today-tile__pings .pings {
-  width: min(100%, max(160px, calc(min(50dvh, 420px) - 120px)));
+  width: min(100%, max(100px, calc(var(--today-h, 420px) - 130px)));
   translate: none;
 }
 
@@ -8919,7 +8939,7 @@ button:disabled {
   color: var(--text);
   --icon-ink: var(--icon);
   font-family: "Bebas Neue", "Oswald", sans-serif;
-  font-size: 56px;
+  font-size: clamp(42px, calc(var(--today-h, 420px) * 0.135), 56px);
   line-height: 1;
   text-align: center;
   pointer-events: none;
@@ -8948,7 +8968,7 @@ button:disabled {
   grid-template-columns: 1fr 1fr;
   gap: 14px;
   max-width: 560px;
-  margin: 28px auto 0;
+  margin: 20px auto 0;
 }
 
 .group-tile {
@@ -8991,7 +9011,8 @@ button:disabled {
 .group-tile__map {
   display: block;
   width: 100%;
-  aspect-ratio: 1;
+  /* A little wider than tall, so a row of two fits under TODAY (2026-12-04). */
+  aspect-ratio: 10 / 9;
   /* The maker's own cover uses the app theme's land; a member's own
      `.cover-tint--<id>` (MY COVER) sets `--cover-bg` instead, so the gaps a
      shape doesn't fill (파도·허니콤·하트) read as that swatch, not green. */
@@ -9015,27 +9036,29 @@ button:disabled {
 }
 
 /* MY COVER's colour swatches (2026-11-15): any of the 테마 palette's 19,
-   not just the four app themes — so a cover can be read apart from them. */
-.cover-tint--matcha { --cover-bg: color-mix(in srgb, var(--swatch-matcha-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-matcha-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-matcha-accent); }
-.cover-tint--banana { --cover-bg: color-mix(in srgb, var(--swatch-banana-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-banana-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-banana-accent); }
-.cover-tint--choco { --cover-bg: color-mix(in srgb, var(--swatch-choco-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-choco-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-choco-accent); }
-.cover-tint--strawberry { --cover-bg: color-mix(in srgb, var(--swatch-strawberry-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-strawberry-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-strawberry-accent); }
-.cover-tint--sky { --cover-bg: color-mix(in srgb, var(--swatch-sky-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-sky-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-sky-accent); }
-.cover-tint--mint { --cover-bg: color-mix(in srgb, var(--swatch-mint-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-mint-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-mint-accent); }
-.cover-tint--custard { --cover-bg: color-mix(in srgb, var(--swatch-custard-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-custard-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-custard-accent); }
-.cover-tint--yellow { --cover-bg: color-mix(in srgb, var(--swatch-yellow-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-yellow-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-yellow-accent); }
-.cover-tint--lovely { --cover-bg: color-mix(in srgb, var(--swatch-lovely-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-lovely-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-lovely-accent); }
-.cover-tint--love { --cover-bg: color-mix(in srgb, var(--swatch-love-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-love-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-love-accent); }
-.cover-tint--lavender { --cover-bg: color-mix(in srgb, var(--swatch-lavender-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-lavender-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-lavender-accent); }
-.cover-tint--tangerine { --cover-bg: color-mix(in srgb, var(--swatch-tangerine-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-tangerine-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-tangerine-accent); }
-.cover-tint--ocean { --cover-bg: color-mix(in srgb, var(--swatch-ocean-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-ocean-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-ocean-accent); }
-.cover-tint--midnight { --cover-bg: color-mix(in srgb, var(--swatch-midnight-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-midnight-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-midnight-accent); }
-.cover-tint--plum { --cover-bg: color-mix(in srgb, var(--swatch-plum-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-plum-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-plum-accent); }
-.cover-tint--wine { --cover-bg: color-mix(in srgb, var(--swatch-wine-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-wine-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-wine-accent); }
-.cover-tint--cocoa { --cover-bg: color-mix(in srgb, var(--swatch-cocoa-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-cocoa-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-cocoa-accent); }
-.cover-tint--sage { --cover-bg: color-mix(in srgb, var(--swatch-sage-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-sage-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-sage-accent); }
-.cover-tint--y2k { --cover-bg: color-mix(in srgb, var(--swatch-y2k-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-y2k-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-y2k-accent); }
-.cover-tint--mono { --cover-bg: color-mix(in srgb, var(--swatch-mono-accent) 6%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-mono-accent) 18%, var(--ink-white)); --cover-b: var(--swatch-mono-accent); }
+   not just the four app themes — so a cover can be read apart from them.
+   Same mixes as a cover with no colour picked (2026-12-04): picking the
+   theme you're in changes nothing. */
+.cover-tint--matcha { --cover-bg: color-mix(in srgb, var(--swatch-matcha-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-matcha-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-matcha-ground, var(--swatch-matcha-accent)); }
+.cover-tint--banana { --cover-bg: color-mix(in srgb, var(--swatch-banana-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-banana-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-banana-ground, var(--swatch-banana-accent)); }
+.cover-tint--choco { --cover-bg: color-mix(in srgb, var(--swatch-choco-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-choco-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-choco-ground, var(--swatch-choco-accent)); }
+.cover-tint--strawberry { --cover-bg: color-mix(in srgb, var(--swatch-strawberry-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-strawberry-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-strawberry-ground, var(--swatch-strawberry-accent)); }
+.cover-tint--sky { --cover-bg: color-mix(in srgb, var(--swatch-sky-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-sky-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-sky-ground, var(--swatch-sky-accent)); }
+.cover-tint--mint { --cover-bg: color-mix(in srgb, var(--swatch-mint-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-mint-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-mint-ground, var(--swatch-mint-accent)); }
+.cover-tint--custard { --cover-bg: color-mix(in srgb, var(--swatch-custard-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-custard-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-custard-ground, var(--swatch-custard-accent)); }
+.cover-tint--yellow { --cover-bg: color-mix(in srgb, var(--swatch-yellow-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-yellow-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-yellow-ground, var(--swatch-yellow-accent)); }
+.cover-tint--lovely { --cover-bg: color-mix(in srgb, var(--swatch-lovely-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-lovely-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-lovely-ground, var(--swatch-lovely-accent)); }
+.cover-tint--love { --cover-bg: color-mix(in srgb, var(--swatch-love-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-love-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-love-ground, var(--swatch-love-accent)); }
+.cover-tint--lavender { --cover-bg: color-mix(in srgb, var(--swatch-lavender-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-lavender-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-lavender-ground, var(--swatch-lavender-accent)); }
+.cover-tint--tangerine { --cover-bg: color-mix(in srgb, var(--swatch-tangerine-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-tangerine-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-tangerine-ground, var(--swatch-tangerine-accent)); }
+.cover-tint--ocean { --cover-bg: color-mix(in srgb, var(--swatch-ocean-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-ocean-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-ocean-ground, var(--swatch-ocean-accent)); }
+.cover-tint--midnight { --cover-bg: color-mix(in srgb, var(--swatch-midnight-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-midnight-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-midnight-ground, var(--swatch-midnight-accent)); }
+.cover-tint--plum { --cover-bg: color-mix(in srgb, var(--swatch-plum-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-plum-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-plum-ground, var(--swatch-plum-accent)); }
+.cover-tint--wine { --cover-bg: color-mix(in srgb, var(--swatch-wine-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-wine-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-wine-ground, var(--swatch-wine-accent)); }
+.cover-tint--cocoa { --cover-bg: color-mix(in srgb, var(--swatch-cocoa-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-cocoa-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-cocoa-ground, var(--swatch-cocoa-accent)); }
+.cover-tint--sage { --cover-bg: color-mix(in srgb, var(--swatch-sage-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-sage-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-sage-ground, var(--swatch-sage-accent)); }
+.cover-tint--y2k { --cover-bg: color-mix(in srgb, var(--swatch-y2k-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-y2k-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-y2k-ground, var(--swatch-y2k-accent)); }
+.cover-tint--mono { --cover-bg: color-mix(in srgb, var(--swatch-mono-accent) 8%, var(--ink-white)); --cover-a: color-mix(in srgb, var(--swatch-mono-accent) 45%, var(--ink-white)); --cover-b: var(--swatch-mono-ground, var(--swatch-mono-accent)); }
 
 /* MY COVER's colour row (2026-11-15), above its cover grid: four small dots,
    one per app theme. Doubled with `.group-form__colors` for specificity:
@@ -9138,7 +9161,7 @@ button:disabled {
   place-items: center;
   align-content: center;
   gap: 8px;
-  min-height: 210px;
+  min-height: 180px;
   border: 2px dashed var(--perforation);
   background: transparent;
   box-shadow: none;
@@ -13905,7 +13928,7 @@ button.group-photo-panel__photo {
 
 .skeleton-tile__cover {
   width: 100%;
-  aspect-ratio: 1;
+  aspect-ratio: 10 / 9;
   border-radius: 0;
 }
 

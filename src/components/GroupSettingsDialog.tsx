@@ -1,7 +1,7 @@
 import { ChevronDown, Images, PenLine } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { GROUP_LIMITS, MEMBER_COLORS, MEMBER_COLOR_NAMES, coverTintClass, memberColor, takenColors, type Group, type GroupCoverOverride, type GroupMember } from '../domain/groups';
-import { APP_COVER_THEMES, type ThemeId } from '../domain/decor';
+import { APP_COVER_THEMES, appCoverTheme, type ThemeId } from '../domain/decor';
 import { useBackdropTap } from '../hooks/useBackdropTap';
 import { inviteUrl } from '../services/groupService';
 import { avatarFromFile } from '../lib/avatarImage';
@@ -319,9 +319,9 @@ function MyCoverRow({
 }) {
   const mine = !!coverOverride;
   const cover = coverOverride?.cover ?? group.cover;
-  const swatch = coverOverride?.swatch;
+  // A colour is always picked: the app's own theme until one is chosen (2026-12-04).
+  const swatch = coverOverride?.swatch ?? appCoverTheme();
   const photo = coverOverride?.photo ?? null;
-  const swatchOrDefault = swatch ?? 'banana';
   const fileRef = useRef<HTMLInputElement>(null);
   const [failed, setFailed] = useState(false);
   return (
@@ -331,7 +331,7 @@ function MyCoverRow({
         <button role="radio" aria-checked={!mine} className={!mine ? 'is-on' : ''} onClick={() => mine && onReset()}>
           그룹 커버 사용
         </button>
-        <button role="radio" aria-checked={mine} className={mine ? 'is-on' : ''} onClick={() => !mine && onPick({ cover: group.cover, swatch: 'banana' })}>
+        <button role="radio" aria-checked={mine} className={mine ? 'is-on' : ''} onClick={() => !mine && onPick({ cover: group.cover, swatch: appCoverTheme() })}>
           개인 커버 사용
         </button>
       </div>
@@ -355,7 +355,7 @@ function MyCoverRow({
           </div>
           <div className={`group-form__covers ${coverTintClass(photo ? undefined : swatch)}`} role="radiogroup" aria-label="내 표지 모양">
             {Array.from({ length: GROUP_LIMITS.covers }, (_, i) => (
-              <button key={i} role="radio" aria-checked={!photo && cover === i} aria-label={`표지 ${i + 1}`} className={!photo && cover === i ? 'is-on' : ''} onClick={() => onPick({ cover: i, swatch: swatchOrDefault })}>
+              <button key={i} role="radio" aria-checked={!photo && cover === i} aria-label={`표지 ${i + 1}`} className={!photo && cover === i ? 'is-on' : ''} onClick={() => onPick({ cover: i, swatch })}>
                 <svg viewBox="0 0 100 100" aria-hidden>
                   <GroupCover cover={i} />
                 </svg>
@@ -431,7 +431,9 @@ function GroupManageDialog({
   const [name, setName] = useState(group.name);
   const [cover, setCover] = useState(group.cover);
   const [photo, setPhoto] = useState<string | null>(group.coverPhoto ?? null);
-  const [swatch, setSwatch] = useState<ThemeId | undefined>(group.coverSwatch);
+  // No colour yet shows (and keeps, unless changed) the app's own theme picked.
+  const [startSwatch] = useState<ThemeId>(() => group.coverSwatch ?? appCoverTheme());
+  const [swatch, setSwatch] = useState<ThemeId>(startSwatch);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
@@ -444,7 +446,7 @@ function GroupManageDialog({
     // The group's name can't be emptied: that's no change.
     const renamed = !!nextName && nextName !== group.name.trim();
     const photoChanged = photo !== (group.coverPhoto ?? null);
-    const recovered = cover !== group.cover || photoChanged || swatch !== group.coverSwatch;
+    const recovered = cover !== group.cover || photoChanged || swatch !== startSwatch;
     if (!renamed && !recovered) return dialogRef.current?.close();
     setBusy(true);
     const named = !renamed || (await onRename(nextName));

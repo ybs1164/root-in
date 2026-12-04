@@ -119,7 +119,13 @@ function GroupTile({ group, fresh, lifted, onOpen, onPress }: { group: Group; fr
       onPointerDown={onPress}
       onContextMenu={(e) => e.preventDefault()}
       aria-label={`${group.name}, ${group.members.length}명, 오늘 핑 ${pings}${fresh ? `, 새 핑 ${fresh}` : ''}`}>
-      <svg className={`group-tile__map ${myCover.tintClass}`} viewBox={`0 0 ${TILE} ${TILE}`} aria-hidden>
+      {/* The square cover's middle 10:9 (CSS aspect-ratio): the pings keep a
+          16% margin, so the cropped top and bottom 5% never cut one. */}
+      <svg
+        className={`group-tile__map ${myCover.tintClass}`}
+        viewBox={`0 ${TILE * 0.05} ${TILE} ${TILE * 0.9}`}
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden>
         <GroupCover cover={myCover.cover} photo={myCover.photo} />
         {paths.map((p, i) => (
           <g key={i} style={{ '--member': p.color } as CSSProperties}>

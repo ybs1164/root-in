@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { GROUP_LIMITS } from '../domain/groups';
-import type { ThemeId } from '../domain/decor';
+import { appCoverTheme, type ThemeId } from '../domain/decor';
 import { useBackdropTap } from '../hooks/useBackdropTap';
 import { inviteUrl } from '../services/groupService';
 import { newSlug } from '../services/shareLinkService';
@@ -29,7 +29,8 @@ export default function GroupFormDialog({ onSubmit, onClose }: GroupFormDialogPr
   const [name, setName] = useState('');
   const [cover, setCover] = useState(0);
   const [photo, setPhoto] = useState<string | null>(null);
-  const [swatch, setSwatch] = useState<ThemeId | undefined>();
+  // Starts on the app's own theme: a colour is always picked (2026-12-04).
+  const [swatch, setSwatch] = useState<ThemeId>(appCoverTheme);
   // The group's invite slug, picked now so its link can be shown (and copied) before 만들기.
   const [slug] = useState(() => newSlug());
   const [busy, setBusy] = useState(false);
@@ -53,7 +54,9 @@ export default function GroupFormDialog({ onSubmit, onClose }: GroupFormDialogPr
   return (
     <dialog
       ref={dialogRef}
-      className="group-form ticket-dialog"
+      // Wears the cover colour being picked, as the group's own screens will (2026-12-04).
+      className="group-form ticket-dialog theme-scope"
+      data-theme={swatch}
       aria-label="새 그룹"
       onClose={(event) => {
         event.stopPropagation();
