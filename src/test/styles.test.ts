@@ -62,7 +62,9 @@ describe('styles.css', () => {
     for (const role of ['--map-land', '--map-water', '--map-park', '--map-road', '--map-road-edge', '--map-tint', '--map-side', '--map-shadow']) {
       expect(root[role], role).toMatch(/^(color-mix|var)\(/);
       for (const { selector } of blocks.filter((b) => b.selector !== ':root')) {
-        expect(blocks.find((b) => b.selector === selector)!.tokens[role], `${selector} ${role}`).toBeUndefined();
+        // A theme block may only restate :root's own recipe (so a nested `.theme-scope` re-reads it), never its own colour.
+        const own = blocks.find((b) => b.selector === selector)!.tokens[role];
+        if (own !== undefined) expect(own, `${selector} ${role}`).toBe(root[role]);
       }
     }
     // The 미니맵 draws the same colours.

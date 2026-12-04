@@ -545,6 +545,13 @@
   --atlas-land: color-mix(in srgb, var(--mini-ground) 30%, var(--bg));
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
+  /* Same for the land's shadow and haze (2026-12-04): from :root they kept
+     the app theme's accent, a 말차-green shadow under a 초코 group's islands. */
+  --map-drop: color-mix(in srgb, var(--text) 80%, var(--ink-black));
+  --map-shadow: color-mix(in srgb, var(--accent) 70%, var(--ink-black));
+  --mini-shadow: var(--map-shadow);
+  --map-haze: var(--surface);
+  --mini-haze: var(--map-haze);
   --logo-tile: #a3c46f;
   --logo-pin: #ffffff;
   --logo-ink: #3e5329;
@@ -580,6 +587,13 @@
   --atlas-land: color-mix(in srgb, var(--mini-ground) 30%, var(--bg));
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
+  /* Same for the land's shadow and haze (2026-12-04): from :root they kept
+     the app theme's accent, a 말차-green shadow under a 초코 group's islands. */
+  --map-drop: color-mix(in srgb, var(--text) 80%, var(--ink-black));
+  --map-shadow: color-mix(in srgb, var(--accent) 70%, var(--ink-black));
+  --mini-shadow: var(--map-shadow);
+  --map-haze: var(--surface);
+  --mini-haze: var(--map-haze);
   --logo-tile: #a8704b;
   --logo-pin: #ffffff;
   --logo-ink: #4a2a1a;
@@ -615,6 +629,13 @@
   --atlas-land: color-mix(in srgb, var(--mini-ground) 30%, var(--bg));
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
+  /* Same for the land's shadow and haze (2026-12-04): from :root they kept
+     the app theme's accent, a 말차-green shadow under a 초코 group's islands. */
+  --map-drop: color-mix(in srgb, var(--text) 80%, var(--ink-black));
+  --map-shadow: color-mix(in srgb, var(--accent) 70%, var(--ink-black));
+  --mini-shadow: var(--map-shadow);
+  --map-haze: var(--surface);
+  --mini-haze: var(--map-haze);
   --logo-tile: #f48fa6;
   --logo-pin: #ffffff;
   --logo-ink: #a8324f;
@@ -651,6 +672,13 @@
   --atlas-land: color-mix(in srgb, color-mix(in srgb, var(--map-ground) 16%, var(--surface)) 30%, var(--bg));
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
+  /* Same for the land's shadow and haze (2026-12-04): from :root they kept
+     the app theme's accent, a 말차-green shadow under a 초코 group's islands. */
+  --map-drop: color-mix(in srgb, var(--text) 80%, var(--ink-black));
+  --map-shadow: color-mix(in srgb, var(--accent) 70%, var(--ink-black));
+  --mini-shadow: var(--map-shadow);
+  --map-haze: var(--surface);
+  --mini-haze: var(--map-haze);
   --logo-tile: #ffd85f;
   --logo-pin: #ffffff;
   --logo-ink: #a66726;
