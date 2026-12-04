@@ -624,6 +624,16 @@ export const THEMES: { id: ThemeId; label: string }[] = [
 /** The four app themes (말차·바나나·초코·딸기) — the only ones a group's own cover colour (its maker's, or a member's MY COVER) picks from. */
 export const APP_COVER_THEMES = THEMES.slice(0, 4);
 
+/**
+ * The app theme now showing (디스플레이), as a cover colour: what a cover's
+ * colour row starts on, so there's no "none picked" (2026-12-04). Read off
+ * <html data-theme> (useAppTheme), where 바나나 is no attribute at all.
+ */
+export function appCoverTheme(): ThemeId {
+  const shown = typeof document === 'undefined' ? undefined : document.documentElement.dataset.theme;
+  return APP_COVER_THEMES.find((t) => t.id === shown)?.id ?? 'banana';
+}
+
 /** Background patterns (꾸미기); some drift slowly on screen, the share image is a still. */
 export type PatternId =
   | 'none' | 'notes' | 'grid' | 'stripes' | 'waves' | 'check' | 'checker' | 'night'
