@@ -756,7 +756,7 @@ export default function App() {
     const same = drawn.level === shown.level && (drawn.level !== 'sido' || (shown.level === 'sido' && drawn.code === shown.code));
     return drawn.level !== 'sgg' && same && stageMarks.heat ? { ...drawn, heat: stageMarks.heat } : drawn;
   }, [mapStage.areaStage, mapStage.stage, stageMarks.heat]);
-  const areaMap = useAreaMap(viewport, areaView?.cover, areaStage);
+  const areaMap = useAreaMap(mapStage.areaViewport ?? viewport, areaView?.cover, areaStage);
   // On this device only: what the user saved and visited ranks same-kind places.
   const placeProfile = useMemo(() => buildPlaceProfile({ pins, pings: storedPings, courses: course.courses }),
     [pins, storedPings, course.courses]);

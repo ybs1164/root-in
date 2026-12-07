@@ -32,6 +32,12 @@ function drawWindow(viewport: MapViewport): MapViewport {
   return { bounds, widthPx };
 }
 
+/** The land on the main map's 전국 and 시도 steps: every area's own outline; null on the other screens. */
+function plainLand(map: AreaMap, stage: AreaStage | undefined): BaseShapes | null {
+  if (!stage || stage.level === 'sgg') return null;
+  return { land: [...map.parts, ...map.others].flatMap((area) => area.polygons) };
+}
+
 /** Lets a newer screen's message in before the slow part starts. */
 const yieldToMessages = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -92,9 +98,14 @@ export class AreaRenderer {
       last.labels = labels;
       return { labels };
     }
+    // The main map's 전국 and 시도 steps: the land is the areas themselves
+    // (their source outlines, unshaped), there at once. The base map's land
+    // for a whole 시도 took seconds to shape, and at that scale it shows
+    // nothing the areas don't — only the gaps between them, which this fills too.
+    const plain = plainLand(map, at.stage);
     // Only fetch when a new drawing is needed; small pans reuse its terrain.
     // Start loading now, but paint administrative shapes without waiting for it.
-    const baseMap = this.baseMaps.fetchBaseMap(window).catch(() => null);
+    const baseMap = plain ? null : this.baseMaps.fetchBaseMap(window).catch(() => null);
     // Zooming in or a new focus keeps the old shapes up meanwhile; only a
     // screen reaching past them (first load, zooming out, a long pan) shows
     // empty map, and gets the draft.
@@ -108,20 +119,21 @@ export class AreaRenderer {
     if (onDraft && (!last || stepped || !inside(viewport.bounds, last.window)) && (this.drawMs.get(map.focus.code.length) ?? Infinity) > DRAFT_AFTER_MS) {
       const draft = renderAreaDraft(map, viewport, this.cache);
       draftLabels = placeAreaLabels(draft, viewport, [], at.cover);
-      onDraft(this.update(draft, draftLabels));
+      onDraft(this.update(draft, draftLabels, plain ?? undefined));
       // The map now shows the draft, not the last drawing.
       this.drawn = null;
     }
     await yieldToMessages();
     if (!isCurrent()) return null;
-    const full = this.draw(map, viewport, at.cover, draftLabels);
+    const full = this.draw(map, viewport, at.cover, draftLabels, plain ?? undefined);
+    if (plain) return full;
     // The base map for a whole 시군구 can take seconds: a step shows its
     // areas now, over the terrain already up, and the terrain follows.
     if (at.stage && (stepped || !last) && onDraft) onDraft(full);
     const drawn = this.drawn;
     // A newer screen must not reuse a drawing whose terrain is still pending.
     this.drawn = null;
-    const loaded = await baseMap;
+    const loaded = await baseMap!;
     if (!isCurrent()) return null;
     const base = loaded ? shapeBaseMap(loaded, window) : undefined;
     this.drawn = drawn;

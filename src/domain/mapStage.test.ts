@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FLOOR_SLACK, NATION_BBOX, heatLevel, areaStageOf, fitBboxOf, fitMpp, settleAction, shortSggName, shortSidoName, stageTitle, zoomStep,
+  FLOOR_SLACK, NATION_BBOX, heatLevel, areaStageOf, fitBboxOf, fitMpp, fitViewport, settleAction, shortSggName, shortSidoName, stageTitle, zoomStep,
   type MapStage,
 } from './mapStage';
 import { metersPerPixel, type MapViewport } from './districtMap';
@@ -50,6 +50,22 @@ describe('fitMpp', () => {
     // About 350km of width over 295px, or 610km of height over 522px.
     expect(mpp).toBeGreaterThan(1000);
     expect(mpp).toBeLessThan(1300);
+  });
+});
+
+describe('fitViewport', () => {
+  it('lands the box in the padded part of the screen, touching it on one side', () => {
+    const box = { width: 375, height: 812, padding: { top: 140, right: 40, bottom: 150, left: 40 } };
+    const { bounds, widthPx } = fitViewport(NATION_BBOX, box);
+    expect(widthPx).toBe(375);
+    const pxPerDeg = 375 / (bounds.east - bounds.west);
+    const left = (NATION_BBOX.west - bounds.west) * pxPerDeg;
+    const right = (bounds.east - NATION_BBOX.east) * pxPerDeg;
+    // The width is the tight side on a phone: the country touches the side padding, both sides.
+    expect(left).toBeCloseTo(40, 5);
+    expect(right).toBeCloseTo(40, 5);
+    expect(bounds.north).toBeGreaterThan(NATION_BBOX.north);
+    expect(bounds.south).toBeLessThan(NATION_BBOX.south);
   });
 });
 

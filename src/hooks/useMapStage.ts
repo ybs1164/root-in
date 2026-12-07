@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { metersPerPixel, type Bbox, type LonLat, type MapViewport } from '../domain/districtMap';
 import {
-  NATION_BBOX, areaStageOf, fitBboxOf, fitMpp, settleAction, stageTitle, viewportCenter, zoomStep,
+  NATION_BBOX, areaStageOf, fitBboxOf, fitMpp, fitViewport, settleAction, stageTitle, viewportCenter, zoomStep,
   type AreaStage, type MapStage,
 } from '../domain/mapStage';
 import { StaticAdminAreaService } from '../services/adminAreaService';
@@ -10,7 +10,11 @@ import type { StagedCourseMap } from '../map/stagedCourseMap';
 
 /** How long a step's glide takes: quick, it's a tap's answer. */
 const STEP_GLIDE_MS = 450;
-/** How long after a step's move has ended its own settling reports are still its own (Kakao reports idle a moment after it jumps). */
+/**
+ * How long after a step's move has ended its own settling reports are still
+ * its own (Kakao reports idle a moment after it jumps). The areas are already
+ * drawn by then (for the landing spot), so this costs nothing on screen.
+ */
 const STEP_SETTLE_MS = 150;
 /** A two-finger spread past this ratio (or a pinch under its inverse) is one step in (or out). */
 const PINCH_STEP = 1.2;
@@ -48,11 +52,15 @@ interface Options {
 export function useMapStage({ map, viewport, mapEl, padding, active }: Options): {
   stage: MapStage;
   areaStage: AreaStage;
+  /** The screen to draw the areas for: where a step will land while it glides, else null (the map's own). */
+  areaViewport: MapViewport | null;
   title: string;
 } {
   const [stage, setStageState] = useState<MapStage>({ level: 'sgg', code: null, name: '', bbox: null, floorMpp: null });
   // What the area worker splits: set as a step's move ends, so the old split stays up while it glides.
   const [areaStage, setAreaStage] = useState<AreaStage>({ level: 'sgg' });
+  // Where a step's glide will land, while it glides: what the areas are drawn for meanwhile.
+  const [landing, setLanding] = useState<MapViewport | null>(null);
   const stageRef = useRef(stage);
   const viewportRef = useRef(viewport);
   viewportRef.current = viewport;
@@ -85,12 +93,17 @@ export function useMapStage({ map, viewport, mapEl, padding, active }: Options):
     busy.current = true;
     setStage(next);
     current.setStageLock({ pan: false, zoom: next.level !== 'sgg', place: next.level !== 'sgg' });
-    await current.fitPoints(corners(bbox), fitBox().padding, STEP_GLIDE_MS);
-    if (id !== stepping.current) return null;
+    // The areas are drawn for where the map will land while it glides there
+    // (not for each frame of the glide, which only kept the worker busy).
+    const box = fitBox();
     setAreaStage(areaStageOf(next));
+    setLanding(fitViewport(bbox, box));
+    await current.fitPoints(corners(bbox), box.padding, STEP_GLIDE_MS);
+    if (id !== stepping.current) return null;
     await new Promise((resolve) => setTimeout(resolve, STEP_SETTLE_MS));
     if (id !== stepping.current) return null;
     busy.current = false;
+    setLanding(null);
     const view = viewportRef.current;
     const mpp = view ? metersPerPixel(view) : NaN;
     fitted.current = view ? { center: viewportCenter(view), mpp } : null;
@@ -251,5 +264,5 @@ export function useMapStage({ map, viewport, mapEl, padding, active }: Options):
     };
   }, [mapEl, active, map, toNation, toSido, toSgg]);
 
-  return { stage, areaStage, title: stageTitle(stage) };
+  return { stage, areaStage, areaViewport: landing, title: stageTitle(stage) };
 }

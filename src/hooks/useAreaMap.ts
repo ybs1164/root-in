@@ -97,9 +97,14 @@ export function useAreaMap(viewport: MapViewport | null, cover?: LabelCover, sta
   const key = bounds
     ? [bounds.west, bounds.south, bounds.east, bounds.north, viewport?.widthPx, cover && Object.values(cover).join(), stage && JSON.stringify(stage)].join(',')
     : '';
+  // A new step of the main map is one move, not a stream of pan frames: no need to wait for the next.
+  const stageKey = stage ? `${stage.level}:${'code' in stage ? stage.code : ''}` : '';
+  const sentStage = useRef(stageKey);
   useEffect(() => {
     if (!viewport) return;
-    const timer = setTimeout(() => client.current?.request({ viewport, cover, stage }), 100);
+    const stepped = stageKey !== sentStage.current;
+    sentStage.current = stageKey;
+    const timer = setTimeout(() => client.current?.request({ viewport, cover, stage }), stepped ? 0 : 100);
     return () => clearTimeout(timer);
     // The key covers the bounds, pixel width and cover the result depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps

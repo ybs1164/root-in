@@ -139,6 +139,31 @@ export function fitMpp(bbox: Bbox, box: FitBox): number {
   return Math.max(wide / w, tall / h);
 }
 
+const mercY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * (180 / Math.PI);
+const latOf = (y: number) => (Math.atan(Math.exp(y * (Math.PI / 180))) * 360) / Math.PI - 90;
+
+/**
+ * Where fitting `bbox` into the padded box will leave the map (Web Mercator,
+ * as MapLibre fits): a step draws its areas for this while the map glides
+ * there, so they are ready when it lands.
+ */
+export function fitViewport(bbox: Bbox, box: FitBox): MapViewport {
+  const { width, height, padding } = box;
+  const w = Math.max(width - padding.left - padding.right, 40);
+  const h = Math.max(height - padding.top - padding.bottom, 40);
+  const pxPerDeg = Math.min(w / Math.max(bbox.east - bbox.west, 1e-9), h / Math.max(mercY(bbox.north) - mercY(bbox.south), 1e-9));
+  // The box's middle sits at the padded area's middle, off the screen's by half the padding difference.
+  const x = (bbox.west + bbox.east) / 2 - (padding.left - padding.right) / 2 / pxPerDeg;
+  const y = (mercY(bbox.north) + mercY(bbox.south)) / 2 + (padding.top - padding.bottom) / 2 / pxPerDeg;
+  return {
+    bounds: {
+      west: x - width / 2 / pxPerDeg, east: x + width / 2 / pxPerDeg,
+      south: latOf(y - height / 2 / pxPerDeg), north: latOf(y + height / 2 / pxPerDeg),
+    },
+    widthPx: width,
+  };
+}
+
 /** C is let out this far past its floor (a good half zoom step) before it counts as leaving for B. */
 export const FLOOR_SLACK = 1.6;
 /** In A or B the map zoomed in this far by itself (a search, a pin, a route): it's in C now. */
