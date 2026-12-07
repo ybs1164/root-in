@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LonLat } from './districtMap';
 import { atlasRegions, clampView, fitView, islandSize, MAX_ZOOM, minZoom, planAtlas, regionName, stopOnCanvas, zoomAbout, FIT_MIN_ZOOM } from './atlas';
+import koreaOutline from '../assets/koreaOutline.json';
 
 // One day across Korea: nine regions, a few stops each (docs/plan-group-atlas.md GA0).
 const NATION: Record<string, LonLat[]> = {
@@ -177,5 +178,27 @@ describe('the view', () => {
     const one = fitView([{ x: 300, y: 300 }], screen, pad, { zoom: 0.8, x: 0, y: 0 })!;
     expect(one.zoom).toBe(1.6);
     expect(fitView([], screen, pad, { zoom: 1, x: 0, y: 0 })).toBeNull();
+  });
+});
+
+describe("the atlas's Korea", () => {
+  const inside = (ring: readonly number[], x: number, y: number) => {
+    let c = false;
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+      const [xi, yi, xj, yj] = [ring[i], ring[i + 1], ring[j], ring[j + 1]];
+      if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  };
+  const cover = (x: number, y: number) => koreaOutline.rings.filter((ring) => inside(ring, x, y)).length;
+
+  it('is one land: no gaps along the old 시도 borders', () => {
+    // Spots that fell between two 시도 simplified on their own (인천–경기, 서울–경기):
+    // white tears once a 수도권 day zooms Korea up.
+    for (const [x, y] of [[126.715, 37.385], [126.75, 37.405], [126.765, 37.42], [126.985, 37.455]]) expect(cover(x, y)).toBe(1);
+  });
+
+  it('has no rings drawn over each other', () => {
+    for (let x = 126.5; x <= 129.4; x += 0.05) for (let y = 34.3; y <= 38.5; y += 0.05) expect(cover(x, y)).toBeLessThanOrEqual(1);
   });
 });
