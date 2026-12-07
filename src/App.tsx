@@ -1675,6 +1675,8 @@ export default function App() {
             rootRef={atlasEl}
             board={groupBoard.layers}
             lock={groupBoard.tool ? (groupBoard.tool === 'pen' ? 'pen' : 'pieces') : null}
+            day={groupDay ?? dateKey()}
+            empty={!openGroup.members.some((m) => m.pings.length) && !(groupDay && pastGroups.status === 'loading')}
           />
           {myGroupRow && (
             <GroupLookLayer rootRef={atlasEl} me={myGroupRow.userId} pings={myGroupRow.pings} looks={looksOf(myGroupRow)} onLook={setGroupLook} />

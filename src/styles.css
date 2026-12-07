@@ -94,7 +94,6 @@
   --shadow-up: 0 -4px 14px rgba(200, 101, 10, 0.08);
   --backdrop: rgba(0, 0, 0, 0.4);
   /* 출발 안내판 (알림 설정's hour switches): a navy board of flip cells, the lit ones blue. */
-  --step-arrow: #f6dc9a; /* the < > beside a route's name: light grey, no button behind */
 }
 
 /* Layout tokens and the pin palette (same in light and dark: a pin keeps
@@ -4267,7 +4266,10 @@ button:disabled {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--step-arrow);
+  /* A pale take on the theme's accent, worked out here rather than in :root:
+     a token mixed at the root kept the app theme's colour inside a group's
+     own theme scope (always yellow). */
+  color: color-mix(in srgb, var(--accent) 65%, var(--bg));
   --icon-ink: currentColor;
   translate: 0 -50%;
 }
@@ -9335,6 +9337,15 @@ button:disabled {
 
 .group-atlas__island {
   position: absolute;
+}
+
+/* A day nobody pinged: the empty mark in the middle of the screen, under the buttons, never in the way of a tap. */
+.group-atlas__empty {
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  padding: 0;
+  pointer-events: none;
 }
 
 /* An island whose real map isn't in (yet, or at all): a plain flat island. */

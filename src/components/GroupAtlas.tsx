@@ -2,8 +2,10 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import { clampView, fitView, MAX_ZOOM, minZoom, zoomAbout, type AtlasView, type Room } from '../domain/atlas';
 import { createGroupPingElement, type GroupPingMark } from '../map/courseMap';
 import { markKey, useAtlas } from '../hooks/useAtlas';
+import { useDaySlide } from '../hooks/useDaySlide';
 import type { MapPoint } from '../domain/miniMap';
 import MiniMap from './MiniMap';
+import EmptyMark from './EmptyMark';
 import GroupLines, { type GroupLine, type LinesHandle } from './GroupLines';
 
 export interface AtlasHandle {
@@ -59,14 +61,20 @@ interface GroupAtlasProps {
    * piece are the board's and bare board moves the map as ever ('pieces').
    */
   lock?: 'pen' | 'pieces' | null;
+  /** Nobody pinged that day (and it's read): no Korea, no islands — the empty mark instead. */
+  empty?: boolean;
+  /** The day shown ('YYYY-MM-DD'): paging it slides the map in from the arrow's side. */
+  day?: string;
 }
 
-export default function GroupAtlas({ marks, lines, handle, rootRef, board, lock = null }: GroupAtlasProps) {
+export default function GroupAtlas({ marks, lines, handle, rootRef, board, lock = null, empty = false, day = '' }: GroupAtlasProps) {
   const atlas = useAtlas(marks);
   const boardEl = useRef<HTMLDivElement>(null);
   const lockRef = useRef(lock);
   lockRef.current = lock;
   const root = useRef<HTMLDivElement | null>(null);
+  // Each layer (ground, lines, names, pins, the empty mark) on its own: the root keeps the page's colour in place.
+  useDaySlide(day, root, (el) => el.children);
   const ground = useRef<HTMLDivElement>(null);
   const pins = useRef<HTMLDivElement>(null);
   const names = useRef<HTMLDivElement>(null);
@@ -398,10 +406,12 @@ export default function GroupAtlas({ marks, lines, handle, rootRef, board, lock 
       aria-label="그룹 지도"
     >
       <div ref={ground} className="group-atlas__ground" style={{ width, height }}>
-        <svg className="group-atlas__korea" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden>
-          <path d={atlas.outline} />
-        </svg>
-        {atlas.islands.map((island) => (
+        {!empty && (
+          <svg className="group-atlas__korea" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden>
+            <path d={atlas.outline} />
+          </svg>
+        )}
+        {!empty && atlas.islands.map((island) => (
           <div
             key={island.key}
             className="group-atlas__island"
@@ -428,6 +438,13 @@ export default function GroupAtlas({ marks, lines, handle, rootRef, board, lock 
         )}
       </div>
       <div ref={pins} className="group-atlas__pins" />
+      {/* Fixed on the screen, not on the ground: it says the day is empty, wherever the view is. */}
+      {empty && (
+        <div className="empty-day group-atlas__empty">
+          <EmptyMark label="" />
+          <p className="empty-day__text">휴식중...</p>
+        </div>
+      )}
     </div>
   );
 }
