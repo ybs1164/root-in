@@ -45,14 +45,17 @@ import { onPingRemoved, removePingsOfPin } from './services/pingRepository';
 import { useAccount } from './hooks/useAccount';
 import { getDisplayName } from './lib/currentUser';
 import { copyToClipboard } from './lib/clipboard';
-import { useGroups, useGroupsOnDay } from './hooks/useGroups';
+import { readGroupsOnDay, useGroups, useGroupsOnDay } from './hooks/useGroups';
+import { warmAtlas } from './hooks/useAtlas';
+import { useHeld } from './hooks/useHeld';
 import { groupService, groupsNeedLogin } from './services/groupService';
-import { dayDecorKey, GROUP_LIMITS as GROUP_SIZE, groupTheme, memberInk, pingPhotos as groupPingPhotos, newMemberPings, photoKey, withoutPhotos, newPingCount, photoPlaces, type GroupMember } from './domain/groups';
+import { dayDecorKey, GROUP_LIMITS as GROUP_SIZE, groupTheme, memberInk, pingPhotos as groupPingPhotos, newMemberPings, photoKey, withoutPhotos, newPingCount, photoPlaces, type Group, type GroupMember } from './domain/groups';
 import WeNowPage from './components/WeNowPage';
 import { useUnreadTalk } from './hooks/useUnreadTalk';
 import { memberSeenKey } from './services/groupSeenRepository';
 import { useStoredPings } from './hooks/useStoredPings';
 import { dateKey, timeKey } from './domain/diary';
+import { addDays } from './domain/calendar';
 import GroupMapView, { type GroupPlace } from './components/GroupMapView';
 import { useHeartNews } from './hooks/useHeartNews';
 import { useGroupNews } from './hooks/useGroupNews';
@@ -126,6 +129,17 @@ const GroupSettingsDialog = lazyScreen(() => import('./components/GroupSettingsD
 const PIN_CARD_DROP_PX = 96;
 /** Matches `tray-down` in styles.css: the 경로 폴더 sheet stays mounted while it slides away. */
 const ROUTE_TRAY_OUT_MS = 170;
+
+/** A group on another day: today's members (names, faces as they are now) with that day's photo places — mine without the shots I took back. */
+function groupThen(live: Group, then: Group | undefined, myId: string | null, goneShots: ReadonlySet<string>): Group {
+  return {
+    ...live,
+    members: live.members.map((m) => {
+      const pings = then?.members.find((t) => t.userId === m.userId)?.pings ?? [];
+      return { ...m, pings: photoPlaces(m.userId === myId ? withoutPhotos(pings, goneShots) : pings) };
+    }),
+  };
+}
 
 export default function App() {
   const mapEl = useRef<HTMLDivElement | null>(null);
@@ -420,18 +434,17 @@ export default function App() {
   }, [groupDay, pastGroups.status, notify]);
   // Another day keeps today's members (names, faces as they are now) with that
   // day's pings — mine from this phone's TODAY, as on today.
-  const openGroup = useMemo(() => {
+  const freshGroup = useMemo(() => {
     const live = tab === 'people' && openGroupId ? (groupList.find((g) => g.id === openGroupId) ?? null) : null;
     if (!live || !groupDay) return live;
-    const then = pastGroups.groups.find((g) => g.id === live.id);
-    return {
-      ...live,
-      members: live.members.map((m) => {
-        const pings = then?.members.find((t) => t.userId === m.userId)?.pings ?? [];
-        return { ...m, pings: photoPlaces(m.userId === myId ? withoutPhotos(pings, goneShots) : pings) };
-      }),
-    };
+    return groupThen(live, pastGroups.groups.find((g) => g.id === live.id), myId, goneShots);
   }, [tab, openGroupId, groupList, groupDay, pastGroups.groups, myId, goneShots]);
+  // While the next day is read, the map keeps the day it has (dimmed) rather
+  // than going blank and flashing back: the new day slides in once it's here.
+  const dayWaiting = !!freshGroup && !!groupDay && pastGroups.status === 'loading';
+  const shownGroup = useHeld(freshGroup, dayWaiting);
+  const openGroup = shownGroup && freshGroup && shownGroup.id === freshGroup.id ? shownGroup : freshGroup;
+  const groupDayShown = useHeld(groupDay ?? dateKey(), dayWaiting);
   const groupOpen = !!openGroup;
   const [gallerySeq, setGallerySeq] = useState<number | null>(null);
   const galleryIds = useMemo(() => (galleryTab ? groupList.map((g) => g.id) : null), [galleryTab, groupList]);
@@ -447,6 +460,31 @@ export default function App() {
     }, 700);
     return () => window.clearTimeout(t);
   }, [openGroupId, allGroupIds]);
+  // The group maps' islands, got ready ahead (warmAtlas): every group's today
+  // while the list is up, so opening one shows its real islands at once; on a
+  // group's map, the day before the one shown — the next `<`.
+  useEffect(() => {
+    if (tab !== 'people' || openGroupId || !groupList.length) return;
+    const t = window.setTimeout(() => {
+      for (const g of groupList) void warmAtlas(buildGroupMarks(g, null, null, () => undefined));
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [tab, openGroupId, groupList]);
+  const liveOpenGroup = useMemo(() => groupList.find((g) => g.id === openGroupId) ?? null, [groupList, openGroupId]);
+  useEffect(() => {
+    if (!liveOpenGroup || dayWaiting) return;
+    let alive = true;
+    const t = window.setTimeout(() => {
+      void readGroupsOnDay(addDays(groupDayShown, -1)).then((groups) => {
+        if (!alive || !groups) return;
+        void warmAtlas(buildGroupMarks(groupThen(liveOpenGroup, groups.find((g) => g.id === liveOpenGroup.id), myId, goneShots), null, null, () => undefined));
+      });
+    }, 500);
+    return () => {
+      alive = false;
+      window.clearTimeout(t);
+    };
+  }, [liveOpenGroup, groupDayShown, dayWaiting, myId, goneShots]);
   const pingPhotos = usePingPhotos();
   // The photos I took at the place a card is open on (above the card).
   const activePinPhotos = useMemo(
@@ -831,7 +869,7 @@ export default function App() {
     [openGroup, groupPicked, groupPing, looksOf],
   );
   const groupLines = useMemo(() => buildGroupLines(openGroup, groupPicked, looksOf), [openGroup, groupPicked, looksOf]);
-  useGroupFit({ openGroup, picked: groupPicked, ping: groupPing, day: groupDay, atlasRef, atlasEl });
+  useGroupFit({ openGroup, picked: groupPicked, ping: groupPing, day: groupDayShown, atlasRef, atlasEl });
 
   // On a group's map a quick tap picks the member (and the place) under it; bare map goes back to ALL.
   useGroupMapTaps(groupOpen, atlasEl, myLookRow, setGroupPicked, setGroupPing);
@@ -1675,6 +1713,9 @@ export default function App() {
             rootRef={atlasEl}
             board={groupBoard.layers}
             lock={groupBoard.tool ? (groupBoard.tool === 'pen' ? 'pen' : 'pieces') : null}
+            day={groupDayShown}
+            waiting={dayWaiting}
+            empty={!openGroup.members.some((m) => m.pings.length) && !(groupDay && pastGroups.status === 'loading')}
           />
           {myGroupRow && (
             <GroupLookLayer rootRef={atlasEl} me={myGroupRow.userId} pings={myGroupRow.pings} looks={looksOf(myGroupRow)} onLook={setGroupLook} />

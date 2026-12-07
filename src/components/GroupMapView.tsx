@@ -8,6 +8,7 @@ import { MemberFace } from './WeNowPage';
 import PhotoViewer, { OpenPhotoMarks } from './PhotoViewer';
 import PhotoPanel from './PhotoPanel';
 import { useGalleryDecors } from '../hooks/useGalleryPhotos';
+import { useDaySlide } from '../hooks/useDaySlide';
 import GalleryButton from './GalleryButton';
 import { TalkBadge, TalkBubbles } from './icons';
 
@@ -127,6 +128,9 @@ export default function GroupMapView({ group, day, onDay, picked, me, newPings, 
   const today = dateKey();
   const shown = day ?? today;
   const label = galleryDayLabel(shown, today);
+  // The date under the name pages with the map, from the arrow's side (a short way: it's narrow).
+  const dayEl = useRef<HTMLSpanElement | null>(null);
+  useDaySlide(shown, dayEl, { distance: 0.12 });
   // The picked face is scrolled into the middle of the row, however it was picked (row, < >, the map).
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -170,7 +174,7 @@ export default function GroupMapView({ group, day, onDay, picked, me, newPings, 
           <span key={group.id} className="group-view__name">
             {group.name}
           </span>
-          <span className="group-view__day" aria-live="polite">
+          <span ref={dayEl} className="group-view__day" aria-live="polite">
             {label}
           </span>
         </button>

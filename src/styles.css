@@ -8,6 +8,11 @@
   --muted: #c49a6c;
   --border: rgba(166, 103, 38, 0.14);
   --accent: #ffd85f;
+  /* The empty mark's tile side (EmptyMark): banana's top face is already a
+     strong yellow, so the usual see-through accent came out lighter than the
+     top. Its own darker amber instead; the other themes reset it (initial)
+     and take the usual one. */
+  --empty-side: #f7b736;
   /* Logo (Logo.tsx, public/brand/) in the dark scheme: a navy tile, white pin, blue route. */
   --logo-dark-tile: #2a3354;
   --logo-dark-pin: #ffffff;
@@ -94,7 +99,6 @@
   --shadow-up: 0 -4px 14px rgba(200, 101, 10, 0.08);
   --backdrop: rgba(0, 0, 0, 0.4);
   /* 출발 안내판 (알림 설정's hour switches): a navy board of flip cells, the lit ones blue. */
-  --step-arrow: #f6dc9a; /* the < > beside a route's name: light grey, no button behind */
 }
 
 /* Layout tokens and the pin palette (same in light and dark: a pin keeps
@@ -190,7 +194,6 @@
   --map-haze: var(--surface);
   /* We Now's atlas: Korea behind the islands, a shade off the page. */
   /* Korea behind the group's islands: a pale yellow, so the deep yellow islands stand out on it. */
-  --atlas-land: color-mix(in srgb, var(--mini-ground) 30%, var(--bg));
   /* TODAY's 미니맵 roles (domain/miniMap.ts MapRole) are the same colours. */
   /* The small maps (TODAY, the group tiles and the group's islands, share
      images) stand on deep yellow land (2026-11-11), the main map stays pale.
@@ -513,6 +516,7 @@
 :root[data-theme='matcha'],
 .theme-scope[data-theme='matcha'] {
   --bg: #ffffff;
+  --empty-side: initial;
   --surface: #ffffff;
   --surface-2: #f3f7e9;
   --text: #3e5329;
@@ -525,7 +529,7 @@
   --jar-rim-accent: #7fa14e;
   --round-btn-shadow: 0 2px 8px rgba(76, 110, 40, 0.12), 0 1px 2px rgba(76, 110, 40, 0.08);
   /* The coloured buttons' two-tone rim (⚙·대화 …) isn't just `--round-btn-shadow`
-     (white buttons only) — redeclared here too, same reason as `--atlas-land`. */
+     (white buttons only) — redeclared here too, same reason as `--mini-land`. */
   --round-btn-shadow-accent: 0 4px 0 var(--jar-rim-accent), 0 3px 8px rgba(76, 110, 40, 0.18);
   --lift-accent: 0 4px 0 var(--jar-rim-accent), 0 3px 8px rgba(76, 110, 40, 0.18);
   --route: #6e9a3c;
@@ -538,11 +542,10 @@
   --map-pastel-2: #e2f0dc;
   --mini-ground: #d4e4b0;
   /* A nested `.theme-scope` (a group's MY COVER) can't lean on the base
-     :root's `--atlas-land`/`--mini-land`/`--mini-side` — those inherit their
+     :root's `--mini-land`/`--mini-side` — those inherit their
      `--mini-ground` already substituted from wherever they were declared (the
      app's own theme), not re-read here. Redeclared fresh, on this same
      element, they pick up this block's own tones instead. */
-  --atlas-land: color-mix(in srgb, var(--mini-ground) 30%, var(--bg));
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
   /* Same for the land's shadow and haze (2026-12-04): from :root they kept
@@ -564,6 +567,7 @@
 :root[data-theme='choco'],
 .theme-scope[data-theme='choco'] {
   --bg: #ffffff;
+  --empty-side: initial;
   --surface: #ffffff;
   --surface-2: #f7efe8;
   --text: #4a2a1a;
@@ -584,7 +588,6 @@
   --map-pastel-1: #f2e4d8;
   --map-pastel-2: #f6eadc;
   --mini-ground: #e2c9b3;
-  --atlas-land: color-mix(in srgb, var(--mini-ground) 30%, var(--bg));
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
   /* Same for the land's shadow and haze (2026-12-04): from :root they kept
@@ -606,6 +609,7 @@
 :root[data-theme='strawberry'],
 .theme-scope[data-theme='strawberry'] {
   --bg: #ffffff;
+  --empty-side: initial;
   --surface: #ffffff;
   --surface-2: #fff0f3;
   --text: #6b2337;
@@ -626,7 +630,6 @@
   --map-pastel-1: #fde4eb;
   --map-pastel-2: #ffeef0;
   --mini-ground: #f9c4d0;
-  --atlas-land: color-mix(in srgb, var(--mini-ground) 30%, var(--bg));
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
   /* Same for the land's shadow and haze (2026-12-04): from :root they kept
@@ -646,6 +649,7 @@
    app theme (the base :root block has no selector to copy from otherwise). */
 .theme-scope[data-theme='banana'] {
   --bg: #ffffff;
+  --empty-side: #f7b736;
   --surface: #ffffff;
   --surface-2: #fff7d8;
   --text: #8e571f;
@@ -669,7 +673,6 @@
   /* --map-land's own formula, inlined: styles.test.ts keeps that token
      theme-free, and the base :root's is already substituted elsewhere, so a
      nested scope can't lean on either for its own atlas (or its mini-land). */
-  --atlas-land: color-mix(in srgb, color-mix(in srgb, var(--map-ground) 16%, var(--surface)) 30%, var(--bg));
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
   /* Same for the land's shadow and haze (2026-12-04): from :root they kept
@@ -4267,7 +4270,10 @@ button:disabled {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--step-arrow);
+  /* A pale take on the theme's accent, worked out here rather than in :root:
+     a token mixed at the root kept the app theme's colour inside a group's
+     own theme scope (always yellow). */
+  color: color-mix(in srgb, var(--accent) 65%, var(--bg));
   --icon-ink: currentColor;
   translate: 0 -50%;
 }
@@ -6396,8 +6402,8 @@ button:disabled {
 }
 
 .empty-mark__side {
-  fill: var(--accent);
-  opacity: 0.55;
+  /* The accent, see-through over what's behind; banana sets its own (--empty-side). */
+  fill: var(--empty-side, color-mix(in srgb, var(--accent) 55%, transparent));
 }
 
 .empty-mark__shadow {
@@ -9312,29 +9318,40 @@ button:disabled {
 }
 
 /* While the view moves (GroupAtlas `moving`), the ground is one GPU picture
-   slid and scaled: redrawing Korea and every island at each step of a pinch
+   slid and scaled: redrawing every island at each step of a pinch
    stuttered. Once still the class goes and it's drawn sharp at its zoom. */
 .group-atlas.is-moving .group-atlas__ground {
   will-change: transform;
 }
 
-.group-atlas__korea {
-  position: absolute;
-  left: 0;
-  top: 0;
-  overflow: visible;
-}
-
-/* The 시도 are drawn one over the other in one colour: an edge of their own colour hides the seams. */
-.group-atlas__korea path {
-  fill: var(--atlas-land);
-  stroke: var(--atlas-land);
-  stroke-width: 1.5;
-  stroke-linejoin: round;
-}
-
 .group-atlas__island {
   position: absolute;
+}
+
+/* Waiting on the next day: the one shown fades back a little — only if the
+   read takes a moment (the delay), so a quick one doesn't blink. */
+.group-atlas > * {
+  transition: opacity 160ms ease;
+}
+
+/* Not the land: a see-through land is the white page showing through. */
+.group-atlas.is-waiting > :not(.group-atlas__ground) {
+  opacity: 0.45;
+  transition-delay: 140ms;
+}
+
+/* The whispered words take the mark's own colour: its tile side (the accent at 55% over the page, or banana's own). */
+.group-atlas__empty .empty-day__text {
+  color: var(--empty-side, color-mix(in srgb, var(--accent) 55%, var(--bg)));
+}
+
+/* A day nobody pinged: the empty mark in the middle of the screen, under the buttons, never in the way of a tap. */
+.group-atlas__empty {
+  position: absolute;
+  inset: 0;
+  align-content: center;
+  padding: 0;
+  pointer-events: none;
 }
 
 /* An island whose real map isn't in (yet, or at all): a plain flat island. */
@@ -9470,11 +9487,19 @@ button:disabled {
   text-shadow: 0 0 5px var(--surface);
 }
 
+/* Over the map's land the muted grey was ~2.5:1: darker, still under the name. */
+.group-view .group-view__title .group-view__day {
+  color: color-mix(in srgb, var(--text) 75%, var(--muted));
+}
+
 /* The < > paging the days, down either side in the middle of the screen
    (the member arrows by the pass are gone, 2026-10-29). */
 .route-step.group-view__step {
   top: 50%;
   translate: 0 -50%;
+  /* The pale accent vanished on the land (1.2–2:1): the theme's icon
+     colour, deepened toward the ink (banana's orange alone was 2:1). */
+  color: color-mix(in srgb, var(--icon) 65%, var(--text));
 }
 
 /* The member row along the bottom (where the other screens have their
