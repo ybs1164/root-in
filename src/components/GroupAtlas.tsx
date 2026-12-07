@@ -2,7 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import { clampView, fitView, MAX_ZOOM, minZoom, zoomAbout, type AtlasView, type Room } from '../domain/atlas';
 import { createGroupPingElement, type GroupPingMark } from '../map/courseMap';
 import { markKey, useAtlas } from '../hooks/useAtlas';
-import type { MapPart, MapPoint } from '../domain/miniMap';
+import type { MapPoint } from '../domain/miniMap';
 import MiniMap from './MiniMap';
 import GroupLines, { type GroupLine, type LinesHandle } from './GroupLines';
 
@@ -30,17 +30,6 @@ export const ATLAS_BOARD = { at: -200, size: 1200 } as const;
 const BOARD_TRASH_UP = 260;
 /** A doodle piece on the board: a finger on one is the board's, not the map's. */
 const PIECE = '.decor__sticker, .decor__text';
-
-/**
- * The islands are plain land (2026-11-09): TODAY's roads and parks read as
- * clutter at this size. Its rivers and ponds too (2026-11-16): the island is
- * its outline in land colour alone — TODAY lays the outline as water and the
- * base map's land over it, which on an island left white specks (rivers,
- * ponds) and pale pieces beside it (the 읍면동 past the base map's window,
- * water-coloured with no land on them).
- */
-const plainIsland = (parts: MapPart[]) =>
-  parts.filter((part) => !part.clip).map((part) => (part.fill.role === 'water' ? { ...part, fill: { ...part.fill, role: 'land' as const } } : part));
 
 /** After the last move, how long the ground stays one GPU picture (then it's drawn sharp at the new zoom). */
 const SETTLE_MS = 160;
@@ -418,7 +407,7 @@ export default function GroupAtlas({ marks, lines, handle, rootRef, board, lock 
             className="group-atlas__island"
             style={{ left: island.at.x - island.size / 2, top: island.at.y - island.size / 2, width: island.size, height: island.size }}
           >
-            {island.parts.length ? <MiniMap parts={plainIsland(island.parts)} /> : <span className="group-atlas__blob" />}
+            {island.parts.length ? <MiniMap parts={island.parts} /> : <span className="group-atlas__blob" />}
           </div>
         ))}
         {board && (

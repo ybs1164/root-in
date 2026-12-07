@@ -58,7 +58,7 @@ describe('미니맵', () => {
     expect(uniformProjection(centers).window.west).toBeLessThan(126.98);
   });
 
-  it('상세 with a base map: water, land, parks and only the big roads, all kept to the lump', () => {
+  it('상세 with a base map is still plain land: no water, parks or roads drawn on the lump', () => {
     const centers: [number, number][] = [[126.98, 37.56], [127.0, 37.57]];
     const square = (west: number, east: number, south: number, north: number): [number, number][] => [[west, south], [east, south], [east, north], [west, north], [west, south]];
     const area = (code: string, west: number, east: number): AdminArea => ({ code, name: code, bbox: { west, east, south: 37.54, north: 37.58 }, polygons: [[square(west, east, 37.54, 37.58)]] });
@@ -67,24 +67,19 @@ describe('미니맵', () => {
       parts: [area('a', 126.97, 126.99), area('b', 126.99, 127.01)],
       others: [],
       base: {
-        // Land north of a river along 37.55, a park in it, and roads of three tiers.
+        // Land north of a river along 37.55, a park in it, and roads of three tiers: none of it is drawn.
         land: [[square(126.9, 127.1, 37.552, 37.6)]],
-        parks: [[square(126.975, 126.985, 37.565, 37.575)], [square(126.99, 126.9901, 37.57, 37.5701)]],
+        parks: [[square(126.975, 126.985, 37.565, 37.575)]],
         roads: [road(1, 37.555), road(2, 37.565), road(3, 37.575)],
       },
     };
     const parts = terrainParts(shapes, centers);
-    expect(parts.map((p) => p.fill.role)).toEqual(['shadow', 'side', 'water', 'land', 'park', 'road', 'haze']);
-    const [, side, water, land, park, roads, haze] = parts;
-    // The lump is water under the land, so the river shows where there is no land; the rest is kept to the lump.
-    expect(water.polys).toHaveLength(1);
-    expect(water.clip).toBeUndefined();
-    for (const p of [land, park, roads]) expect(p.clip).toEqual(water.polys);
-    // A speck of a park is left out; of the roads only the motorway (the main roads made a busy mesh).
-    expect(park.polys).toHaveLength(1);
-    expect(roads.ways).toHaveLength(1);
+    expect(parts.map((p) => p.fill.role)).toEqual(['shadow', 'side', 'land', 'haze']);
+    const [, side, land, haze] = parts;
+    expect(land.polys).toHaveLength(1);
+    expect(land.ways).toBeUndefined();
     // A slab seen at an angle: its side just below the lump, the far side paler under a haze over everything.
-    expect(side.polys).toEqual(water.polys);
+    expect(side.polys).toEqual(land.polys);
     expect(side.dy).toBeGreaterThan(0);
     expect(haze.haze).toBeGreaterThan(0);
     expect(haze.haze).toBeLessThan(1);

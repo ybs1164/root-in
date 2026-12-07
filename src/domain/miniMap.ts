@@ -6,8 +6,8 @@ import { silhouette } from './silhouette';
 
 /**
  * 미니맵: the real map drawn behind a day's pings (and its share card's
- * photo): the 읍면동 around the stops cut into one lump, with water, parks
- * and the big roads in it, tilted as if seen from above at an angle.
+ * photo): the 읍면동 around the stops cut into one lump of plain land,
+ * tilted as if seen from above at an angle.
  *
  * The distances between the stops are evened out halfway: every leg (one
  * stop to the next) keeps its direction and its length is raised to
@@ -138,7 +138,6 @@ export interface MapPart {
   haze?: number;
 }
 
-const ROAD: MapFill = { role: 'road' };
 /** The terrain's shadow below it: faded as a whole, and blurred. */
 const SHADOW: MapFill = { role: 'shadow', alpha: 0.28 };
 const SHADOW_DY = 0.045;
@@ -255,7 +254,6 @@ export function uniformProjection(centers: LonLat[], margin = 0.14, reach: LonLa
   return { project, window, kx };
 }
 
-const overlaps = (a: Bbox, b: Bbox) => a.west < b.east && a.east > b.west && a.south < b.north && a.north > b.south;
 
 /** Whether the area (a multipolygon with holes) holds the point. */
 const areaHolds = (area: AdminArea, c: LonLat): boolean => {
@@ -490,7 +488,7 @@ export function dayMap(shapes: TerrainShapes | null, centers: LonLat[], latest =
   if (lastMap && lastMap.shapes === shapes && lastMap.key === key) return lastMap.map;
   const lump = lumpAreas(shapes, centers, LEG_POWER);
   const layout = dayLayout(centers, lump.length ? lumpReach(lump) : [], latest);
-  const map = { points: layout.stops.map(tiltPoint), parts: lump.length ? terrainOn(shapes, lump, layout) : [] };
+  const map = { points: layout.stops.map(tiltPoint), parts: lump.length ? terrainOn(lump, layout) : [] };
   lastMap = { shapes, key, map };
   return map;
 }
@@ -505,40 +503,6 @@ export function terrainViewport(centers: LonLat[]) {
 }
 
 const LAND: MapFill = { role: 'land' };
-const WATER: MapFill = { role: 'water' };
-const PARK: MapFill = { role: 'park' };
-/** How wide the seal stroke over the seams between pieces of one fill is (unit square). */
-const SEAL = 0.002;
-/**
- * Road tiers the real map keeps, and their widths (unit square): only
- * motorways and trunks, the city's corridors. Main roads (tier 2) made a
- * dense white mesh at this size and took the quiet out of the land.
- */
-const BIG_ROAD_WIDTH: Partial<Record<number, number>> = { 1: 0.008 };
-/** Parks smaller than this across (unit square) are left out: specks, not places. */
-const MIN_PARK = 0.012;
-
-/** Douglas-Peucker: drops points closer than `tol` to the line the ones around them make. */
-function simplify(ring: MapPoint[], tol: number): MapPoint[] {
-  if (ring.length <= 4) return ring;
-  const keep = new Uint8Array(ring.length);
-  keep[0] = keep[ring.length - 1] = 1;
-  const stack: [number, number][] = [[0, ring.length - 1]];
-  while (stack.length) {
-    const [a, b] = stack.pop()!;
-    let [far, at] = [0, -1];
-    for (let i = a + 1; i < b; i++) {
-      const d = distToSegment(ring[i], ring[a], ring[b]);
-      if (d > far) [far, at] = [d, i];
-    }
-    if (at > 0 && far > tol) {
-      keep[at] = 1;
-      stack.push([a, at], [at, b]);
-    }
-  }
-  return ring.filter((_, i) => keep[i]);
-}
-
 /** The box (lon/lat) around the lump's areas. */
 export const lumpBox = (lump: AdminArea[]): Bbox => ({
   west: Math.min(...lump.map((a) => a.bbox.west)),
@@ -547,68 +511,27 @@ export const lumpBox = (lump: AdminArea[]): Bbox => ({
   north: Math.max(...lump.map((a) => a.bbox.north)),
 });
 
-const pathBox = (path: LonLat[]): Bbox => ({
-  west: Math.min(...path.map((p) => p[0])),
-  east: Math.max(...path.map((p) => p[0])),
-  south: Math.min(...path.map((p) => p[1])),
-  north: Math.max(...path.map((p) => p[1])),
-});
-
 /**
- * 상세: the real map, cut to one lump. The lump is the 읍면동 around the
- * stops (see `lumpAreas`), its outline made a silhouette (`silhouette`: no
- * thin arms, bites or steps, corners rounded); what is drawn inside it is
- * what people know a place by (Lynch): water as the edges, parks as the
- * districts, the big roads as the paths, all from the base map; the borders
- * between 읍면동, which nobody sees on the ground, are not drawn. Everything
- * is projected on the same layout as the stops and tilted with it, over a soft
- * shadow. With no base map the lump is plain land. Empty when there is no data.
+ * 상세: one lump of the real map. The lump is the 읍면동 around the stops
+ * (see `lumpAreas`), its outline made a silhouette (`silhouette`: no thin
+ * arms, bites or steps, corners rounded) and drawn as plain land — no water,
+ * parks, roads or borders inside it (2026-12-07). It is projected on the same
+ * layout as the stops and tilted with it, over a soft shadow. Empty when
+ * there is no data.
  */
 export function terrainParts(shapes: TerrainShapes | null, centers: LonLat[], latest = -1): MapPart[] {
   return dayMap(shapes, centers, latest).parts;
 }
 
-/** Water holes in the land smaller than this across (unit square) are filled: ponds and slivers read as specks. */
-const MIN_POND = MIN_PARK;
-
-/** How far across a ring reaches (unit square). */
-const ringAcross = (ring: MapPoint[]) => {
-  const xs = ring.map((p) => p.x);
-  const ys = ring.map((p) => p.y);
-  return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-};
-
-function terrainOn(shapes: TerrainShapes | null, lump: AdminArea[], layout: ReturnType<typeof dayLayout>): MapPart[] {
+function terrainOn(lump: AdminArea[], layout: ReturnType<typeof dayLayout>): MapPart[] {
   // The outline is a silhouette made from the lump (docs/plan-minimap-silhouette.md), drawn flat so its rounding is even, then tilted.
   const outline = silhouette(
     lump.flatMap((a) => a.polygons.map((rings) => rings.map((ring) => ring.map(layout.flat)))),
     layout.stops,
   ).map((ring) => ring.map(tiltPoint));
   if (!outline.length) return [];
-  const project = (c: LonLat) => tiltPoint(layout.flat(c));
-  const shape = (rings: LonLat[][], tol = 0.0007) => rings.map((ring) => simplify(ring.map(project), tol)).filter((ring) => ring.length >= 4);
   const { under, over } = slab(outline, true);
-  const base = shapes?.base;
-  if (!base) return [...under, part({ polys: outline }, LAND, { evenodd: true }), over];
-
-  const box = lumpBox(lump);
-  const near = (path: LonLat[]) => overlaps(pathBox(path), box);
-  const polygons = (list: BaseMap['land']) => list.filter((polygon) => polygon[0] && near(polygon[0])).map((polygon) => shape(polygon)).filter((polygon) => polygon.length);
-  const land = polygons(base.land).flatMap(([outer, ...holes]) => [outer, ...holes.filter((hole) => ringAcross(hole) >= MIN_POND)]);
-  const parks = polygons(base.parks).filter((polygon) => ringAcross(polygon[0]) >= MIN_PARK).flat();
-  const ways = base.roads
-    .filter((road) => BIG_ROAD_WIDTH[road.tier] !== undefined && near(road.path))
-    // Narrow first, so the wide roads lie over them where they meet.
-    .sort((a, b) => b.tier - a.tier)
-    .map((road) => ({ path: simplify(road.path.map(project), 0.001), w: BIG_ROAD_WIDTH[road.tier]! }));
-  const clip = outline;
-  return [
-    ...under,
-    // The outline is water first; the land lies over it, so the rivers are what land leaves open.
-    part({ polys: outline }, WATER, { evenodd: true }),
-    part({ polys: land }, LAND, { evenodd: true, seal: SEAL, clip }),
-    part({ polys: parks }, PARK, { evenodd: true, clip }),
-    part({}, ROAD, { ways, clip }),
-    over,
-  ];
+  // The lump is plain land (2026-12-07): rivers, ponds, parks and roads inside
+  // it read as clutter at this size, so nothing is drawn on it but the pings.
+  return [...under, part({ polys: outline }, LAND, { evenodd: true }), over];
 }
