@@ -130,7 +130,7 @@ export default function GroupMapView({ group, day, onDay, picked, me, newPings, 
   const label = galleryDayLabel(shown, today);
   // The date under the name pages with the map, from the arrow's side (a short way: it's narrow).
   const dayEl = useRef<HTMLSpanElement | null>(null);
-  useDaySlide(shown, dayEl, undefined, 0.12);
+  useDaySlide(shown, dayEl, { distance: 0.12 });
   // The picked face is scrolled into the middle of the row, however it was picked (row, < >, the map).
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {

@@ -271,6 +271,15 @@ export function useGroupsOnDay(user: AuthUser | null, day: string | null, servic
 const dayKey = (day: string) => `groups-on:${day}`;
 
 /** Reads a past day's groups ahead (a group's calendar, say), so opening it shows them at once. */
+/** A past day's groups, from the read cache or read once now (shared with the screen's read); null when they can't be had. */
+export async function readGroupsOnDay(day: string, service: GroupService = defaultService): Promise<Group[] | null> {
+  if (!service.available || day >= dateKey()) return null;
+  const kept = recall<Group[]>(dayKey(day));
+  if (kept) return kept;
+  const read = await readOnce(dayKey(day), () => service.list(day));
+  return read === 'error' ? null : read;
+}
+
 export function prefetchGroupsOnDay(day: string, service: GroupService = defaultService): void {
   if (!service.available || day >= dateKey() || recall(dayKey(day))) return;
   void readOnce(dayKey(day), () => service.list(day));

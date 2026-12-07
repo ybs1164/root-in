@@ -39,10 +39,10 @@ const SETTLE_MS = 160;
 const WHEEL_EASE = 0.3;
 
 /**
- * We Now's group map as an atlas (docs/plan-group-atlas.md): a faint Korea,
- * one TODAY-style island per region, the members' pings over them. One
+ * We Now's group map as an atlas (docs/plan-group-atlas.md): on the white page
+ * (the faint Korea behind went 2026-12-07), one TODAY-style island per region, the members' pings over them. One
  * finger drags, two pinch (a wheel or a trackpad zooms on a computer), a
- * flick glides on. The ground (Korea and the islands) is one layer moved and
+ * flick glides on. The ground (the islands) is one layer moved and
  * scaled by a transform alone; the pings are the same markers the real map
  * draws, kept their own size and moved to their spots every change, so the
  * lines (`GroupLines`), the photo panel's thread and the taps that find them
@@ -61,20 +61,25 @@ interface GroupAtlasProps {
    * piece are the board's and bare board moves the map as ever ('pieces').
    */
   lock?: 'pen' | 'pieces' | null;
-  /** Nobody pinged that day (and it's read): no Korea, no islands — the empty mark instead. */
+  /** Nobody pinged that day (and it's read): no islands — the empty mark instead. */
   empty?: boolean;
   /** The day shown ('YYYY-MM-DD'): paging it slides the map in from the arrow's side. */
   day?: string;
+  /** The next day is being read: what's shown stays, dimmed, till it's in. */
+  waiting?: boolean;
 }
 
-export default function GroupAtlas({ marks, lines, handle, rootRef, board, lock = null, empty = false, day = '' }: GroupAtlasProps) {
+export default function GroupAtlas({ marks, lines, handle, rootRef, board, lock = null, empty = false, day = '', waiting = false }: GroupAtlasProps) {
   const atlas = useAtlas(marks);
   const boardEl = useRef<HTMLDivElement>(null);
   const lockRef = useRef(lock);
   lockRef.current = lock;
   const root = useRef<HTMLDivElement | null>(null);
-  // Each layer (ground, lines, names, pins, the empty mark) on its own: the root keeps the page's colour in place.
-  useDaySlide(day, root, (el) => el.children);
+  // The land only shifts a little and never goes see-through (fading it showed
+  // the white page behind); the day's own things — lines, names, pins, the
+  // empty mark — come in from the arrow's side, fading up.
+  useDaySlide(day, root, { targets: (el) => el.querySelectorAll(':scope > .group-atlas__ground'), distance: 0.08, fade: false });
+  useDaySlide(day, root, { targets: (el) => el.querySelectorAll(':scope > :not(.group-atlas__ground)'), distance: 0.3 });
   const ground = useRef<HTMLDivElement>(null);
   const pins = useRef<HTMLDivElement>(null);
   const names = useRef<HTMLDivElement>(null);
@@ -137,7 +142,7 @@ export default function GroupAtlas({ marks, lines, handle, rootRef, board, lock 
 
   /**
    * The view is moving: the ground is one GPU picture slid and scaled as it
-   * goes (redrawing the islands and Korea at every step of a pinch is what
+   * goes (redrawing the islands at every step of a pinch is what
    * stuttered), then, once still, drawn again sharp at the zoom it ended on.
    */
   const moving = useCallback(() => {
@@ -402,15 +407,11 @@ export default function GroupAtlas({ marks, lines, handle, rootRef, board, lock 
         root.current = el;
         rootRef.current = el;
       }}
-      className="group-atlas"
+      className={`group-atlas${waiting ? ' is-waiting' : ''}${empty ? ' is-empty' : ''}`}
+      aria-busy={waiting || undefined}
       aria-label="그룹 지도"
     >
       <div ref={ground} className="group-atlas__ground" style={{ width, height }}>
-        {!empty && (
-          <svg className="group-atlas__korea" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden>
-            <path d={atlas.outline} />
-          </svg>
-        )}
         {!empty && atlas.islands.map((island) => (
           <div
             key={island.key}
