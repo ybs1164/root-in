@@ -185,6 +185,16 @@
   --map-tone-0: color-mix(in srgb, var(--map-pastel-0) 90%, transparent);
   --map-tone-1: color-mix(in srgb, var(--map-pastel-1) 90%, transparent);
   --map-tone-2: color-mix(in srgb, var(--map-pastel-2) 90%, transparent);
+  /* The main map's 전국 and 시도 steps: each piece shaded by how many of my
+     pings are in it against the most pinged (heatLevel: thirds), toward the
+     theme's map ground. A piece with no pings keeps its usual tone (heat-0
+     only fills the index). Nearly opaque, as the tones are. */
+  --map-heat-0: color-mix(in srgb, var(--map-land) 92%, transparent);
+  --map-heat-1: color-mix(in srgb, color-mix(in srgb, var(--map-ground) 22%, var(--surface)) 92%, transparent);
+  --map-heat-2: color-mix(in srgb, color-mix(in srgb, var(--map-ground) 45%, var(--surface)) 92%, transparent);
+  --map-heat-3: color-mix(in srgb, color-mix(in srgb, var(--map-ground) 75%, var(--surface)) 92%, transparent);
+  /* Where there is no land on the main map: the sea, plain white. */
+  --map-open-sea: var(--surface);
   /* The soft shadow under the 동: the ink, kept faint (SHADOW.opacity). */
   --map-drop: color-mix(in srgb, var(--text) 80%, var(--ink-black));
   /* A raised slab: its side under the top, its shadow further down. */
@@ -4116,6 +4126,70 @@ button:disabled {
 
 .route-title > * {
   pointer-events: auto;
+}
+
+/* 전국 and 시도 steps: each area's name a little below the middle of its
+   land (NAME_DROP_PX), and my newest pings there (a pin and the place's
+   name). Not tappable: a tap there picks the area under it. */
+.map-stage-mark {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  white-space: nowrap;
+  color: var(--text);
+  --icon-ink: var(--icon);
+  text-shadow:
+    0 0 4px var(--surface),
+    0 0 2px var(--surface);
+}
+
+.map-stage-mark--name {
+  margin-top: 20px; /* twice NAME_DROP_PX: the marker centres the box with its margin */
+  /* Faint: the area is already its colour, the name only says which. */
+  color: color-mix(in srgb, var(--muted) 75%, var(--surface));
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.map-stage-mark--ping {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.map-stage-mark__pin {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--accent);
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 30%, transparent));
+}
+
+/* 전국 · 시도 · 시군구 (useMapStage): the area in focus, under the search bar
+   in the middle (as TODAY sits over its day). Clear of the profile button and
+   the rail on the right; not a button. */
+.map-stage-title {
+  position: absolute;
+  top: calc(var(--safe-top) + 74px);
+  left: 72px;
+  right: 72px;
+  z-index: 13;
+  margin: 0;
+  color: var(--text);
+  --icon-ink: var(--icon);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  text-shadow:
+    0 0 6px var(--surface),
+    0 0 2px var(--surface);
+  animation: settle 0.3s var(--settle-ease) both;
 }
 
 .route-title__name {

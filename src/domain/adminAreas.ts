@@ -28,6 +28,12 @@ export interface AreaMap {
   parts: AdminArea[];
   /** Neighbors drawn as single shapes; their insides are omitted. */
   others: AdminArea[];
+  /**
+   * The main map's A and B (domain/mapStage.ts): each part's shade by how many
+   * of my pings are in it (part code → 0…`HEAT_LEVELS`-1), instead of the
+   * 7:2:1 tones. Drawn as tones `PART_TONES` and up (`HEAT_TOKENS`).
+   */
+  heat?: Record<string, number>;
 }
 
 /** Which area a drawn polygon belongs to, for its name label. */
@@ -505,10 +511,14 @@ function screenTools(map: AreaMap, viewport: MapViewport, cache?: AreaShapeCache
       const tones: number[] = [];
       shaped.forEach((s, i) => {
         if (s.part !== part) return;
+        // A pinged piece takes its ping shade; the rest keep the usual
+        // neighbour-differing tones, which (with the gaps) tell the areas apart.
+        const heat = map.heat?.[s.tag.key] ?? 0;
+        const tone = heat > 0 ? PART_TONES + heat : (extra.tones?.[i] ?? 0);
         for (const polygon of rings(s.paths)) {
           polygons.push(polygon);
           tags.push(s.tag);
-          tones.push(extra.tones?.[i] ?? 0);
+          tones.push(tone);
         }
       });
       return { polygons, tags, tones };

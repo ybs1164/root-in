@@ -4,10 +4,12 @@ import type { LabelCover } from '../domain/areaLabels';
 import type { MapViewport } from '../domain/districtMap';
 import { AreaRenderer, type AreaUpdate } from '../services/areaRenderer';
 import { mapDataRoot } from '../lib/mapData';
+import type { AreaStage } from '../domain/mapStage';
 
 interface AreaRequest {
   viewport: MapViewport;
   cover?: LabelCover;
+  stage?: AreaStage;
 }
 
 interface AreaClient {
@@ -28,12 +30,12 @@ function createAreaClient(apply: (update: AreaUpdate) => void): AreaClient {
   let disposed = false;
   let last: AreaRequest | null = null;
   let local: AreaRenderer | null = null;
-  const renderLocally = (id: number, { viewport, cover }: AreaRequest) => {
+  const renderLocally = (id: number, { viewport, cover, stage }: AreaRequest) => {
     local ??= new AreaRenderer();
     const applyLive = (update: AreaUpdate | null) => {
       if (update && !disposed) apply(update);
     };
-    void local.render(viewport, { cover }, () => id === latest, applyLive).then(applyLive);
+    void local.render(viewport, { cover, stage }, () => id === latest, applyLive).then(applyLive);
   };
   let worker: Worker | null = null;
   if (typeof Worker !== 'undefined') {
@@ -75,7 +77,7 @@ function createAreaClient(apply: (update: AreaUpdate) => void): AreaClient {
  * when the zoom or the focus changes or the screen leaves what was drawn;
  * the old shapes stay up meanwhile.
  */
-export function useAreaMap(viewport: MapViewport | null, cover?: LabelCover): AreaShapes | null {
+export function useAreaMap(viewport: MapViewport | null, cover?: LabelCover, stage?: AreaStage): AreaShapes | null {
   const [shapes, setShapes] = useState<AreaShapes | null>(null);
   const client = useRef<AreaClient | null>(null);
   useEffect(() => {
@@ -93,11 +95,11 @@ export function useAreaMap(viewport: MapViewport | null, cover?: LabelCover): Ar
   }, []);
   const bounds = viewport?.bounds;
   const key = bounds
-    ? [bounds.west, bounds.south, bounds.east, bounds.north, viewport?.widthPx, cover && Object.values(cover).join()].join(',')
+    ? [bounds.west, bounds.south, bounds.east, bounds.north, viewport?.widthPx, cover && Object.values(cover).join(), stage && JSON.stringify(stage)].join(',')
     : '';
   useEffect(() => {
     if (!viewport) return;
-    const timer = setTimeout(() => client.current?.request({ viewport, cover }), 100);
+    const timer = setTimeout(() => client.current?.request({ viewport, cover, stage }), 100);
     return () => clearTimeout(timer);
     // The key covers the bounds, pixel width and cover the result depends on.
     // eslint-disable-next-line react-hooks/exhaustive-deps

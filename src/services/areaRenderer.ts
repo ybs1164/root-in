@@ -8,6 +8,7 @@ import { shapeBaseMap, type BaseShapes } from '../domain/baseShapes';
 import type { Bbox, MapViewport } from '../domain/districtMap';
 import { StaticAdminAreaService, type AdminAreaService } from './adminAreaService';
 import { StaticKoreaMapService, type KoreaMapService } from './koreaMapService';
+import type { AreaStage } from '../domain/mapStage';
 
 /** What changed on the map: new shapes (with their labels), or only the labels. */
 export type AreaUpdate = { shapes: AreaShapes } | { labels: AreaLabel[] };
@@ -75,13 +76,13 @@ export class AreaRenderer {
    */
   async render(
     viewport: MapViewport,
-    at: { cover?: LabelCover } = {},
+    at: { cover?: LabelCover; stage?: AreaStage } = {},
     isCurrent: () => boolean = () => true,
     onDraft?: (update: AreaUpdate) => void,
   ): Promise<AreaUpdate | null> {
     // Reuse a complete drawing before starting any new terrain work.
     const window = drawWindow(viewport);
-    const map = await this.service.fetchAreaMap(viewport, window.bounds);
+    const map = await this.service.fetchAreaMap(viewport, window.bounds, undefined, at.stage);
     if (!map || !isCurrent()) return null;
     const last = this.drawn;
     if (last && last.focusCode === areaFocusKey(map) && inside(viewport.bounds, last.window) &&
@@ -101,7 +102,10 @@ export class AreaRenderer {
     // that reuses the drawing (above) still has water and roads under it.
     // Missing (no tiles, a failed load): the areas are drawn anyway.
     let draftLabels: AreaLabel[] = [];
-    if (onDraft && (!last || !inside(viewport.bounds, last.window)) && (this.drawMs.get(map.focus.code.length) ?? Infinity) > DRAFT_AFTER_MS) {
+    // A step on the main map (A, B, C) is a new picture, not a zoom: the old
+    // one stretched or shrunk over it reads as broken, so it gets the draft too.
+    const stepped = !!at.stage && !!last && last.focusCode !== areaFocusKey(map);
+    if (onDraft && (!last || stepped || !inside(viewport.bounds, last.window)) && (this.drawMs.get(map.focus.code.length) ?? Infinity) > DRAFT_AFTER_MS) {
       const draft = renderAreaDraft(map, viewport, this.cache);
       draftLabels = placeAreaLabels(draft, viewport, [], at.cover);
       onDraft(this.update(draft, draftLabels));
@@ -111,6 +115,9 @@ export class AreaRenderer {
     await yieldToMessages();
     if (!isCurrent()) return null;
     const full = this.draw(map, viewport, at.cover, draftLabels);
+    // The base map for a whole 시군구 can take seconds: a step shows its
+    // areas now, over the terrain already up, and the terrain follows.
+    if (at.stage && (stepped || !last) && onDraft) onDraft(full);
     const drawn = this.drawn;
     // A newer screen must not reuse a drawing whose terrain is still pending.
     this.drawn = null;

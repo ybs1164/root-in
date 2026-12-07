@@ -1,6 +1,7 @@
 import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { AreaLabel, AreaShapes } from '../domain/adminAreas';
+import type { StageMark } from '../domain/stageMarks';
 import type { PlaceRef } from '../types/course';
 import { colourToken, resolvedColour } from '../lib/cssColour';
 import { onAppVisibility } from '../lib/native';
@@ -12,6 +13,7 @@ import {
   createPinElement,
   createNearbyPlaceElement,
   syncNearbyPlaces,
+  createStageMarkElement,
   syncAreaLabels,
   type CourseMap,
   type CourseMapOptions,
@@ -57,6 +59,7 @@ export class MapLibreCourseMap implements CourseMap {
   private meMarker: Marker | null = null;
   private pinMarkers: Marker[] = [];
   private nearbyMarkers = new Map<string, Marker>();
+  private stageMarks: Marker[] = [];
   private groupMarkers: Marker[] = [];
   private guide: [number, number][] = [];
   private areas: AreaShapes | null = null;
@@ -222,6 +225,12 @@ export class MapLibreCourseMap implements CourseMap {
     });
   }
 
+  setStageMarks(marks: StageMark[]): void {
+    this.stageMarks.forEach((m) => m.remove());
+    this.stageMarks = marks.map((mark) =>
+      new maplibregl.Marker({ element: createStageMarkElement(mark), anchor: 'center' }).setLngLat(mark.center).addTo(this.map));
+  }
+
   setNearbyPlaces(places: PlaceRef[]): void {
     syncNearbyPlaces(this.nearbyMarkers, places, {
       create: (place) => {
@@ -341,6 +350,21 @@ export class MapLibreCourseMap implements CourseMap {
   setPanEnabled(enabled: boolean): void {
     if (enabled) this.map.dragPan.enable();
     else this.map.dragPan.disable();
+  }
+
+  setZoomEnabled(enabled: boolean): void {
+    const handlers = [this.map.scrollZoom, this.map.touchZoomRotate, this.map.doubleClickZoom, this.map.boxZoom, this.map.keyboard];
+    for (const handler of handlers) {
+      if (enabled) handler.enable();
+      else handler.disable();
+    }
+  }
+
+  lonLatAt(clientX: number, clientY: number): [number, number] | null {
+    const rect = this.map.getContainer().getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const at = this.map.unproject([clientX - rect.left, clientY - rect.top]);
+    return [at.lng, at.lat];
   }
 
   centerOn(center: [number, number], dropPx = 0): void {

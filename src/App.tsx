@@ -80,6 +80,10 @@ import { usePlaceSearch } from './hooks/usePlaceSearch';
 import { useSettings } from './hooks/useSettings';
 import { SEOUL_CENTER, type CourseMap, type MapPadding, type PinMarker } from './map/courseMap';
 import { createMapStack } from './map/createCourseMap';
+import { withStageLock, type StagedCourseMap } from './map/stagedCourseMap';
+import { useMapStage } from './hooks/useMapStage';
+import { useStageMarks } from './hooks/useStageMarks';
+import { NEARBY_PLACES_SHOWN } from './domain/mapStage';
 import { pointPlace, type PlaceSearchService } from './services/placeSearch/placeSearchService';
 import { withRecentCategory } from './services/settingsRepository';
 import { loadProfile, saveProfile, type Profile } from './services/profileRepository';
@@ -151,6 +155,8 @@ export default function App() {
   const mapRef = useRef<CourseMap | null>(null);
   const [searchService, setSearchService] = useState<PlaceSearchService | null>(null);
   const [mapProvider, setMapProvider] = useState<'kakao' | 'maplibre' | null>(null);
+  // The same map with the main map's step locks over it (useMapStage).
+  const [stagedMap, setStagedMap] = useState<StagedCourseMap | null>(null);
   const [viewport, setViewport] = useState<MapViewport | null>(null);
 
   const { toast, notify, dismissToast } = useToast();
@@ -709,7 +715,9 @@ export default function App() {
     }).then(({ map, search: service }) => {
       if (disposed) return map.destroy();
       created = map;
-      mapRef.current = map;
+      const staged = withStageLock(map);
+      mapRef.current = staged;
+      setStagedMap(staged);
       // Handy for poking at the map from devtools / the preview browser.
       if (import.meta.env.DEV) (window as unknown as { __courseMap?: CourseMap }).__courseMap = map;
       setSearchService(service);
@@ -719,6 +727,7 @@ export default function App() {
       disposed = true;
       created?.destroy();
       mapRef.current = null;
+      setStagedMap(null);
     };
   }, []);
 
@@ -735,7 +744,19 @@ export default function App() {
       cover: { ...cover, bottom: Math.max(cover.bottom, underBar) },
     };
   }, [viewport, mapPadding]);
-  const areaMap = useAreaMap(viewport, areaView?.cover);
+  // 전국 → 시도 → 시군구: the main map's steps (A and B are tapped and pinched through; C zooms freely).
+  const mapStage = useMapStage({ map: stagedMap, viewport, mapEl, padding: mapPadding, active: tab === 'pins' && !groupOpen });
+  const stepped = mapStage.stage.level !== 'sgg';
+  // A and B: each piece shaded by my pings in it, with its name and newest pings on it.
+  const stageMarks = useStageMarks(mapStage.stage, storedPings, viewport);
+  const areaStage = useMemo(() => {
+    const drawn = mapStage.areaStage;
+    const shown = mapStage.stage;
+    // Only for the pieces the shades were counted for (a step's glide draws the old ones a moment longer).
+    const same = drawn.level === shown.level && (drawn.level !== 'sido' || (shown.level === 'sido' && drawn.code === shown.code));
+    return drawn.level !== 'sgg' && same && stageMarks.heat ? { ...drawn, heat: stageMarks.heat } : drawn;
+  }, [mapStage.areaStage, mapStage.stage, stageMarks.heat]);
+  const areaMap = useAreaMap(viewport, areaView?.cover, areaStage);
   // On this device only: what the user saved and visited ranks same-kind places.
   const placeProfile = useMemo(() => buildPlaceProfile({ pins, pings: storedPings, courses: course.courses }),
     [pins, storedPings, course.courses]);
@@ -774,8 +795,13 @@ export default function App() {
   }, [pins, nearbyPlaces, pinStore.transform]);
   useEffect(() => {
     // Nor nearby places or landmarks on a group's map.
-    mapRef.current?.setNearbyPlaces(groupOpen ? [] : unpinnedNearby);
-  }, [unpinnedNearby, mapProvider, groupOpen]);
+    // Nor out at 전국 or a 시도: only my pins are drawn there (nor anywhere, while NEARBY_PLACES_SHOWN is off).
+    mapRef.current?.setNearbyPlaces(groupOpen || stepped || !NEARBY_PLACES_SHOWN ? [] : unpinnedNearby);
+  }, [unpinnedNearby, mapProvider, groupOpen, stepped]);
+  const stageMarksShown = tab === 'pins' && !groupOpen && stepped;
+  useEffect(() => {
+    mapRef.current?.setStageMarks(stageMarksShown ? stageMarks.marks : []);
+  }, [stageMarks.marks, stageMarksShown, mapProvider]);
   useEffect(() => {
     mapRef.current?.setAreaMap(areaMap);
   }, [areaMap, mapProvider]);
@@ -941,6 +967,8 @@ export default function App() {
   mapEvents.current.longPress = async (center: [number, number]) => {
     // Making a route, or a saved one on show (its long presses restyle it): no place card.
     if ((building && routeMode) || shownRoute) return;
+    // Out at 전국 or a 시도 a press picks an area; new pins are made from a 시군구 in.
+    if (stepped) return;
     // A group's map shows its members' pings only: no new pin of mine from it.
     if (groupOpen) return;
     await openNewPinAt(center, 'long_press');
@@ -1262,7 +1290,7 @@ export default function App() {
   // that centres the map doesn't), gone the moment the finger lifts. Names:
   // nearby icons name the point immediately. Address lookups fill empty spots,
   // one at a time, without ever showing a reply for an earlier camera position.
-  const aimable = tab === 'pins' && !onPage && !routeMode && !searchOpen && !preview && !activePinId;
+  const aimable = tab === 'pins' && !onPage && !routeMode && !searchOpen && !preview && !activePinId && !stepped;
   const aim = usePanAim({ on: aimable, searchService, mapEl, mapEvents, nearby: nearbyContext });
   useEffect(() => {
     aim.refresh();
@@ -1344,6 +1372,10 @@ export default function App() {
   return (
     <div className={`app ${searchOpen ? 'app--searching' : ''} ${sheetTop ? 'app--sheet-top' : ''} ${onPage ? 'app--page' : ''} ${shownRoute && !editRoute && pinsAway !== 'no' ? 'app--pins-away' : ''} ${shownRoute && !editRoute && (!routeLanded || !pinsGone) ? 'app--route-arriving' : ''} ${editRoute ? 'app--route-editing' : ''} ${pageMoving ? 'app--page-moving' : ''} ${openGroup ? 'app--group' : ''}`}>
       <div ref={mapEl} className="map" aria-label="지도" />
+
+      {tab === 'pins' && !onPage && !searchOpen && !routeMode && !openGroup && mapStage.title && (
+        <h2 key={mapStage.title} className={`map-stage-title map-stage-title--${mapStage.stage.level}`} aria-live="polite">{mapStage.title}</h2>
+      )}
 
       <SearchBar
         ref={searchInput}

@@ -5,6 +5,7 @@ import type { PlaceRef } from '../types/course';
 import { pinGlyphSvg } from '../lib/pinGlyphs';
 import { HEART_PATH, ROUND_BOX, STAR_PATH } from '../lib/pingPaths';
 import type { PingLook } from '../domain/dayPings';
+import type { StageMark } from '../domain/stageMarks';
 
 /** A group ping's long-pressed shape other than the pin, centred on its spot (TODAY's outlines). */
 function roundShapeSvg(shape: 'dot' | 'star' | 'heart'): string {
@@ -34,6 +35,8 @@ export interface CourseMap {
   setPins(pins: PinMarker[]): void;
   /** Public places visible at neighborhood scale, below saved pins. */
   setNearbyPlaces(places: PlaceRef[]): void;
+  /** 전국 and 시도 steps: area names and my latest pings over them (not tappable); [] clears them. */
+  setStageMarks(marks: StageMark[]): void;
   /** We Now: a group's pings (dots, each member's latest as their face); [] clears them. Not tappable. */
   setGroupPings(marks: GroupPingMark[]): void;
   /** A faint dashed line (e.g. "이 카테고리 잇기"); not a saved course. */
@@ -66,6 +69,10 @@ export interface CourseMap {
   centerOn(center: [number, number], dropPx?: number): void;
   /** Turns one-finger / mouse dragging of the map on or off (off while a route is drawn over pins). */
   setPanEnabled(enabled: boolean): void;
+  /** Turns the user's own zooming (pinch, wheel, double tap) on or off; moves the app makes still zoom. */
+  setZoomEnabled(enabled: boolean): void;
+  /** The place under a point on the page (client pixels); null off the map. */
+  lonLatAt(clientX: number, clientY: number): [number, number] | null;
   getCenter(): [number, number];
   /** Call after the container changes size (e.g. sheet resize, rotation). */
   resize(): void;
@@ -150,6 +157,17 @@ export function createMarkerElement(label: string, variant: 'stop', onClick?: ()
   } else {
     el.tabIndex = -1;
   }
+  return el;
+}
+
+/** An area's name or one of my pings on the 전국 / 시도 steps; taps go through to the map. */
+export function createStageMarkElement(mark: StageMark): HTMLElement {
+  const el = document.createElement('div');
+  el.className = `map-stage-mark map-stage-mark--${mark.kind}`;
+  if (mark.kind === 'ping') el.insertAdjacentHTML('beforeend', pinGlyphSvg('pin', 'map-stage-mark__pin'));
+  const label = document.createElement('span');
+  label.textContent = mark.label;
+  el.append(label);
   return el;
 }
 

@@ -1,4 +1,5 @@
 import type { AreaLabel, AreaShapes } from '../domain/adminAreas';
+import type { StageMark } from '../domain/stageMarks';
 import type { KakaoMapInstance, KakaoMapsNamespace } from '../lib/kakaoSdk';
 import type { PlaceRef } from '../types/course';
 import { colourAlpha, colourToken } from '../lib/cssColour';
@@ -10,6 +11,7 @@ import {
   createPinElement,
   createNearbyPlaceElement,
   syncNearbyPlaces,
+  createStageMarkElement,
   syncAreaLabels,
   type CourseMap,
   type CourseMapOptions,
@@ -44,6 +46,7 @@ export class KakaoCourseMap implements CourseMap {
   private me: (Overlay & { setPosition(position: ReturnType<KakaoCourseMap['latLng']>): void }) | null = null;
   private pinOverlays: Overlay[] = [];
   private nearbyOverlays = new Map<string, KakaoOverlay>();
+  private stageOverlays: KakaoOverlay[] = [];
   private groupOverlays: Overlay[] = [];
   private guide: Overlay | null = null;
   private areas: AreaShapes | null = null;
@@ -226,6 +229,14 @@ export class KakaoCourseMap implements CourseMap {
     return [...existing.slice(0, list.length), ...list.slice(existing.length).map((rings, k) => this.polygon(rings, fill(existing.length + k), zIndex))];
   }
 
+  setStageMarks(marks: StageMark[]): void {
+    this.stageOverlays.forEach((o) => o.setMap(null));
+    this.stageOverlays = marks.map((mark) => new this.maps.CustomOverlay({
+      position: this.latLng(mark.center), content: createStageMarkElement(mark),
+      xAnchor: 0.5, yAnchor: 0.5, zIndex: 0, map: this.map,
+    }));
+  }
+
   setNearbyPlaces(places: PlaceRef[]): void {
     syncNearbyPlaces(this.nearbyOverlays, places, {
       create: (place) => new this.maps.CustomOverlay({
@@ -348,6 +359,17 @@ export class KakaoCourseMap implements CourseMap {
 
   setPanEnabled(enabled: boolean): void {
     this.map.setDraggable(enabled);
+  }
+
+  setZoomEnabled(enabled: boolean): void {
+    this.map.setZoomable(enabled);
+  }
+
+  lonLatAt(clientX: number, clientY: number): [number, number] | null {
+    const rect = this.container.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const at = this.map.getProjection().coordsFromContainerPoint(new this.maps.Point(clientX - rect.left, clientY - rect.top));
+    return [at.getLng(), at.getLat()];
   }
 
   centerOn(center: [number, number], dropPx = 0): void {

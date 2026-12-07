@@ -1,4 +1,5 @@
 import { PART_TONES, type AreaShapes } from '../domain/adminAreas';
+import { HEAT_LEVELS } from '../domain/mapStage';
 import type { PolygonRings } from '../domain/baseMap';
 
 /**
@@ -24,7 +25,9 @@ export interface MapLayerSpec {
   tones?: string[];
 }
 
-export const TONE_TOKENS = Array.from({ length: PART_TONES }, (_, t) => `--map-tone-${t}`);
+/** The shades of A and B's pieces by my pings (none → most), tones `PART_TONES` and up. */
+export const HEAT_TOKENS = Array.from({ length: HEAT_LEVELS }, (_, t) => `--map-heat-${t}`);
+export const TONE_TOKENS = [...Array.from({ length: PART_TONES }, (_, t) => `--map-tone-${t}`), ...HEAT_TOKENS];
 
 export const MAP_LAYERS: MapLayerSpec[] = [
   // Land everywhere, but only while there is no base map (none loaded yet, or
@@ -43,8 +46,8 @@ export const MAP_LAYERS: MapLayerSpec[] = [
 /** How strong the hard shadow is. */
 export const SHADOW = { opacity: 0.14 };
 
-/** The page under everything: water. */
-export const WATER_TOKEN = { token: '--map-water', fallback: '#c9d2e4' };
+/** The page under everything: the sea, plain white (2026-12-08, the main map's steps). */
+export const WATER_TOKEN = { token: '--map-open-sea', fallback: '#ffffff' };
 
 const WORLD: GeoJSON.Polygon = {
   type: 'Polygon',

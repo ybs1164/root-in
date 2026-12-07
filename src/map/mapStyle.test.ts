@@ -12,7 +12,11 @@ describe('main map style', () => {
     expect(MAP_LAYERS.map((l) => l.id)).toEqual(['area-cover', 'base-land', 'area-shadow', 'area-parts', 'base-parks', 'base-roads']);
     expect(MAP_LAYERS.find((l) => l.id === 'base-roads')?.type).toBe('line');
     expect(MAP_LAYERS.find((l) => l.id === 'area-shadow')!.source).toBe('area-drop');
-    expect(MAP_LAYERS.find((l) => l.id === 'area-parts')!.tones).toEqual(['--map-tone-0', '--map-tone-1', '--map-tone-2']);
+    expect(MAP_LAYERS.find((l) => l.id === 'area-parts')!.tones).toEqual([
+      '--map-tone-0', '--map-tone-1', '--map-tone-2',
+      // The 전국·시도 steps' ping shades follow the three random tones.
+      '--map-heat-0', '--map-heat-1', '--map-heat-2', '--map-heat-3',
+    ]);
     // Every layer's token is a map role (styles.css), so the dark scheme repaints them all.
     for (const layer of MAP_LAYERS) expect(layer.token).toMatch(/^--map-/);
   });

@@ -2,6 +2,7 @@ import { areaAt, bboxCenter, bboxOverlaps, focusLevel, type AdminArea, type Area
 import type { PolygonRings } from '../domain/baseMap';
 import type { Bbox, LonLat, MapViewport, Ring } from '../domain/districtMap';
 import { mapDataRoot } from '../lib/mapData';
+import type { AreaStage } from '../domain/mapStage';
 
 /**
  * Administrative areas for the screen (see scripts/korea-data/build_admin.py):
@@ -12,7 +13,7 @@ import { mapDataRoot } from '../lib/mapData';
  */
 export interface AdminAreaService {
   /** All areas in and around the viewport are split. An explicit range is used by share-card terrain. */
-  fetchAreaMap(viewport: MapViewport, focusRange?: Bbox, signal?: AbortSignal): Promise<AreaMap | null>;
+  fetchAreaMap(viewport: MapViewport, focusRange?: Bbox, signal?: AbortSignal, stage?: AreaStage): Promise<AreaMap | null>;
 }
 
 const BASE = `${mapDataRoot()}admin/`;
@@ -102,7 +103,35 @@ export class StaticAdminAreaService implements AdminAreaService {
     return lists.flatMap((list) => list ?? []).filter((a) => bboxOverlaps(a.bbox, bounds));
   }
 
-  async fetchAreaMap(viewport: MapViewport, focusRange?: Bbox, signal?: AbortSignal): Promise<AreaMap | null> {
+  /** Every 시도 (A's pieces). */
+  async sidoList(): Promise<AdminArea[]> {
+    return (await this.load('sido.json')) ?? [];
+  }
+
+  /** A 시도's 시군구 (B's pieces). */
+  async sggList(sidoCode: string): Promise<AdminArea[]> {
+    return (await this.load(`sgg/${sidoCode}.json`)) ?? [];
+  }
+
+  /** The 시도 under a point (the nearest one over water). */
+  async sidoAt(point: LonLat): Promise<AdminArea | null> {
+    const sido = await this.load('sido.json');
+    return sido ? areaAt(sido, point) : null;
+  }
+
+  /** The 시군구 under a point, within its 시도 (the nearest one over water). */
+  async sggAt(point: LonLat): Promise<AdminArea | null> {
+    const inSido = await this.sidoAt(point);
+    const sgg = inSido ? await this.load(`sgg/${inSido.code}.json`) : null;
+    return sgg?.length ? areaAt(sgg, point) : inSido;
+  }
+
+  /**
+   * `stage` (the main map's steps, domain/mapStage.ts) says what to split:
+   * every 시도 (A), one 시도 into 시군구 (B), or 시군구 into 읍면동 at any
+   * zoom (C). Without it the zoom decides (`focusLevel`), as for share cards.
+   */
+  async fetchAreaMap(viewport: MapViewport, focusRange?: Bbox, signal?: AbortSignal, stage?: AreaStage): Promise<AreaMap | null> {
     const b = viewport.bounds;
     if (![b.west, b.south, b.east, b.north, viewport.widthPx].every(Number.isFinite) ||
       b.east <= b.west || b.north <= b.south || viewport.widthPx <= 0 || signal?.aborted) return null;
@@ -130,7 +159,18 @@ export class StaticAdminAreaService implements AdminAreaService {
         others: others.filter((a) => !foci.includes(a)),
       });
 
-      if (focusLevel(viewport) === 'sido') {
+      if (stage?.level === 'nation') {
+        return { focus: { code: 'KR', name: '전국' }, alsoFocus: [], parts: sido, others: [], heat: stage.heat };
+      }
+      if (stage?.level === 'sido') {
+        const focus = sido.find((a) => a.code === stage.code);
+        if (focus) {
+          const list = await this.load(`sgg/${focus.code}.json`, signal);
+          if (signal?.aborted) return null;
+          return { ...mapOf([focus], list?.length ? list : [focus], near(sido)), heat: stage.heat };
+        }
+      }
+      if (!stage && focusLevel(viewport) === 'sido') {
         const foci = inRange(sido);
         if (!foci.length) return null;
         const lists = await Promise.all(foci.map((f) => this.load(`sgg/${f.code}.json`, signal)));
@@ -145,7 +185,9 @@ export class StaticAdminAreaService implements AdminAreaService {
       const sggLists = await Promise.all(sidoNear.map((s) => this.load(`sgg/${s.code}.json`, signal)));
       if (signal?.aborted) return null;
       const allSgg = sggLists.flatMap((list, i) => list?.length ? list : [sidoNear[i]]);
-      const sggFoci = inRange(allSgg);
+      // C names its 시군구: only that one is split (the rest of the range stays whole).
+      const named = stage?.level === 'sgg' && stage.code ? allSgg.filter((a) => a.code === stage.code) : [];
+      const sggFoci = named.length ? named : inRange(allSgg);
       if (!sggFoci.length) return null;
       const sggNear = near(allSgg);
       // From here in the map stays at 읍면동, the smallest shape it draws
