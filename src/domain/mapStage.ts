@@ -3,14 +3,14 @@ import type { Bbox, LonLat, MapViewport } from './districtMap';
 import { metersPerPixel } from './districtMap';
 
 /**
- * The main map's three steps (2026-12-08, experiment):
- * A `nation` — every 시도, panned but not zoomed by hand;
- * B `sido` — one 시도 fitted and split into its 시군구, panned (the 시도 in the
- *   middle takes over where it stops), no free zoom;
- * C `sgg` — one 시군구 and closer, zoomed and panned freely, not out past
- *   where it was fitted (`floorMpp`) — trying to steps back to B;
- * D `dong` — one 읍면동 of C, tapped into; the same, out past its floor is C.
- * A and B can't be dragged (2026-12-09), and every step shows only its own
+ * The main map's steps (2026-12-08, experiment):
+ * A `nation` — every 시도;
+ * B `sido` — one 시도 fitted and split into its 시군구;
+ * C `sgg` — one 시군구 fitted and split into its 읍면동;
+ * D `dong` — one 읍면동 of C, zoomed and panned freely, not out past where it
+ *   was fitted (`floorMpp`) — trying to steps back to C.
+ * A, B and C are fixed fits (2026-12-09): no dragging, and a pinch or wheel
+ * steps between them; every step shows only its own
  * land: the rest is hidden (`AreaMap.alone`).
  */
 export type MapStage =
@@ -212,8 +212,9 @@ export function settleAction(stage: MapStage, viewport: MapViewport, fitted: { c
 }
 
 /** Where a zoom gesture leads: in = a step closer, out = a step back (A has no out, C and D go out by their floor). */
-export function zoomStep(stage: MapStage, direction: 'in' | 'out'): 'toSido' | 'toSgg' | 'toNation' | null {
+export function zoomStep(stage: MapStage, direction: 'in' | 'out'): 'toSido' | 'toSgg' | 'toDong' | 'toNation' | null {
   if (stage.level === 'nation') return direction === 'in' ? 'toSido' : null;
   if (stage.level === 'sido') return direction === 'in' ? 'toSgg' : 'toNation';
+  if (stage.level === 'sgg') return direction === 'in' ? 'toDong' : 'toSido';
   return null;
 }

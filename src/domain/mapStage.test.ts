@@ -110,11 +110,14 @@ describe('heatLevel', () => {
 });
 
 describe('zoomStep', () => {
-  it('steps between A, B and C', () => {
+  it('steps between A, B, C and D', () => {
     expect(zoomStep({ level: 'nation' }, 'in')).toBe('toSido');
     expect(zoomStep({ level: 'nation' }, 'out')).toBeNull();
     expect(zoomStep(sido, 'in')).toBe('toSgg');
     expect(zoomStep(sido, 'out')).toBe('toNation');
+    const sgg: MapStage = { level: 'sgg', code: '11110', name: '종로구', bbox: sido.bbox, floorMpp: 1 };
+    expect(zoomStep(sgg, 'in')).toBe('toDong');
+    expect(zoomStep(sgg, 'out')).toBe('toSido');
   });
 });
 

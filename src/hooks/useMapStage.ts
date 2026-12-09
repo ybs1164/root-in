@@ -7,7 +7,7 @@ import {
 import { StaticAdminAreaService } from '../services/adminAreaService';
 import { areaContains, bboxCenter, type AdminArea } from '../domain/adminAreas';
 import type { MapPadding } from '../map/courseMap';
-import type { StagedCourseMap } from '../map/stagedCourseMap';
+import type { StageLock, StagedCourseMap } from '../map/stagedCourseMap';
 
 /** How long a step's glide takes: quick, it's a tap's answer. */
 const STEP_GLIDE_MS = 450;
@@ -102,8 +102,7 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
     const id = ++stepping.current;
     busy.current = true;
     setStage(next);
-    const out = next.level === 'nation' || next.level === 'sido';
-    current.setStageLock({ pan: out, zoom: out, place: out });
+    current.setStageLock(stageLockOf(next));
     // The areas are drawn for where the map will land while it glides there
     // (not for each frame of the glide, which only kept the worker busy).
     const box = fitBox();
@@ -206,9 +205,10 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
     const bbox = fitBboxOf(sgg);
     const floor = Math.max(fitMpp(bbox, fitBox()), mpp);
     fitted.current = null;
-    setStage({ level: 'sgg', code: sgg.code, name: sgg.name, bbox, floorMpp: floor });
+    const next: MapStage = { level: 'sgg', code: sgg.code, name: sgg.name, bbox, floorMpp: floor };
+    setStage(next);
     setAreaStage({ level: 'sgg', code: sgg.code });
-    latest.current.map?.setStageLock({ pan: false, zoom: false, place: false });
+    latest.current.map?.setStageLock(stageLockOf(next));
   }, [fitBox, setStage]);
 
   // The map at rest after the user (or the app, outside a step) moved it.
@@ -231,20 +231,25 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
     else if (action.kind === 'outToSgg') void outToSgg();
   }, [viewport, active, map, toSido, holdSido, holdSgg, outToSgg]);
 
-  // Pinches, wheels and taps on the map: steps on A and B (C zooms itself, and goes out past its floor).
+  // Pinches, wheels and taps on the map: steps on A, B and C (D zooms itself, and goes out past its floor).
   useEffect(() => {
     const el = mapEl.current;
     if (!el || !active || !map) return;
     const onStep = (direction: 'in' | 'out', clientX: number, clientY: number) => {
       if (busy.current) return;
       const now = stageRef.current;
-      if (now.level === 'sgg' || now.level === 'dong') return;
+      if (now.level === 'dong') return;
       const to = zoomStep(now, direction);
       if (to === 'toNation') return toNation();
+      // Out of C: its own 시도, wherever the fingers were.
+      if (to === 'toSido' && now.level === 'sgg') {
+        return void (now.bbox && toSido(bboxCenter(now.bbox), now.code ?? undefined));
+      }
       const at = map.lonLatAt(clientX, clientY);
       if (!at) return;
       if (to === 'toSido') void toSido(at);
       else if (to === 'toSgg') void toSgg(at);
+      else if (to === 'toDong') void toDong(at);
     };
 
     let pinch: { distance: number; x: number; y: number; done: boolean } | null = null;
@@ -273,7 +278,7 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
     let wheel = 0;
     let restUntil = 0;
     const onWheel = (e: WheelEvent) => {
-      if (stageRef.current.level === 'sgg' || stageRef.current.level === 'dong') return;
+      if (stageRef.current.level === 'dong') return;
       const now = performance.now();
       if (now < restUntil) return;
       wheel += e.deltaY;
@@ -332,4 +337,14 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
   }, [mapEl, active, map, toNation, toSido, toSgg, toDong, outToSgg]);
 
   return { stage, areaStage, areaViewport: landing, title: stageTitle(stage) };
+}
+
+/**
+ * What each step holds back: A, B and C are fixed fits (no dragging, and a
+ * pinch or wheel steps instead of zooming, 2026-12-09); only D moves freely.
+ * A pin's card on A or B zooms in to the pin; C is close enough already.
+ */
+function stageLockOf(stage: MapStage): StageLock {
+  const fixed = stage.level !== 'dong';
+  return { pan: fixed, zoom: fixed, place: stage.level === 'nation' || stage.level === 'sido' };
 }
