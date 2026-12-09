@@ -8,15 +8,16 @@ import { metersPerPixel } from './districtMap';
  * B `sido` — one 시도 fitted and split into its 시군구, panned (the 시도 in the
  *   middle takes over where it stops), no free zoom;
  * C `sgg` — one 시군구 and closer, zoomed and panned freely, not out past
- *   where it was fitted (`floorMpp`) — trying to steps back to B. The
- *   steps stop there: no zooming into a 읍면동 by tap (2026-12-09).
+ *   where it was fitted (`floorMpp`) — trying to steps back to B;
+ * D `dong` — one 읍면동 of C, tapped into; the same, out past its floor is C.
  * A and B can't be dragged (2026-12-09), and every step shows only its own
  * land: the rest is hidden (`AreaMap.alone`).
  */
 export type MapStage =
   | { level: 'nation' }
   | { level: 'sido'; code: string; name: string; bbox: Bbox }
-  | { level: 'sgg'; code: string | null; name: string; bbox: Bbox | null; floorMpp: number | null };
+  | { level: 'sgg'; code: string | null; name: string; bbox: Bbox | null; floorMpp: number | null }
+  | { level: 'dong'; code: string; name: string; bbox: Bbox; floorMpp: number | null; sgg: { code: string; name: string; bbox: Bbox } };
 
 /**
  * What the area worker splits for a stage: everything into 시도, one 시도 into
@@ -26,7 +27,8 @@ export type MapStage =
 export type AreaStage =
   | { level: 'nation'; heat?: Record<string, number> }
   | { level: 'sido'; code: string; heat?: Record<string, number> }
-  | { level: 'sgg'; code?: string };
+  | { level: 'sgg'; code?: string }
+  | { level: 'dong'; sgg: string; code: string };
 
 /** Shades: none, then three steps up to the most pinged piece on the step. */
 export const HEAT_LEVELS = 4;
@@ -43,6 +45,7 @@ export function heatLevel(count: number, most: number): number {
 export function areaStageOf(stage: MapStage): AreaStage {
   if (stage.level === 'sido') return { level: 'sido', code: stage.code };
   if (stage.level === 'sgg' && stage.code) return { level: 'sgg', code: stage.code };
+  if (stage.level === 'dong') return { level: 'dong', sgg: stage.sgg.code, code: stage.code };
   return { level: stage.level };
 }
 
@@ -81,6 +84,7 @@ export function shortSggName(name: string): string {
 export function stageTitle(stage: MapStage): string {
   if (stage.level === 'nation') return NATION_NAME;
   if (stage.level === 'sido') return shortSidoName(stage.name);
+  if (stage.level === 'dong') return stage.name;
   return stage.name ? shortSggName(stage.name) : '';
 }
 
@@ -176,7 +180,8 @@ export type SettleAction =
   | { kind: 'toSido'; at: LonLat }
   | { kind: 'toSgg'; at: LonLat }
   | { kind: 'refocusSido'; at: LonLat }
-  | { kind: 'refocusSgg'; at: LonLat };
+  | { kind: 'refocusSgg'; at: LonLat }
+  | { kind: 'outToSgg' };
 
 export const viewportCenter = ({ bounds }: MapViewport): LonLat =>
   [(bounds.west + bounds.east) / 2, (bounds.south + bounds.north) / 2];
@@ -185,12 +190,16 @@ export const viewportCenter = ({ bounds }: MapViewport): LonLat =>
  * What to do once the map comes to rest, outside a step the app made itself.
  * `fitted` is where the last step left the map (center, meters per pixel).
  * A and B can't be dragged, but the app may move them (B then takes the
- * 시도 now in the middle).
+ * 시도 now in the middle); D zoomed out past its floor goes back to its C.
  */
 export function settleAction(stage: MapStage, viewport: MapViewport, fitted: { center: LonLat; mpp: number } | null): SettleAction {
   const mpp = metersPerPixel(viewport);
   const center = viewportCenter(viewport);
   if (!Number.isFinite(mpp) || mpp <= 0) return { kind: 'none' };
+  // D stays on its 읍면동 wherever it's dragged; zoomed out past its floor it's C again.
+  if (stage.level === 'dong') {
+    return stage.floorMpp && mpp > stage.floorMpp * FLOOR_SLACK ? { kind: 'outToSgg' } : { kind: 'none' };
+  }
   if (stage.level === 'sgg') {
     if (stage.floorMpp && mpp > stage.floorMpp * FLOOR_SLACK) return { kind: 'toSido', at: center };
     return { kind: 'refocusSgg', at: center };
@@ -202,7 +211,7 @@ export function settleAction(stage: MapStage, viewport: MapViewport, fitted: { c
   return { kind: 'none' };
 }
 
-/** Where a zoom gesture leads: in = a step closer, out = a step back (A has no out, C goes out by its floor). */
+/** Where a zoom gesture leads: in = a step closer, out = a step back (A has no out, C and D go out by their floor). */
 export function zoomStep(stage: MapStage, direction: 'in' | 'out'): 'toSido' | 'toSgg' | 'toNation' | null {
   if (stage.level === 'nation') return direction === 'in' ? 'toSido' : null;
   if (stage.level === 'sido') return direction === 'in' ? 'toSgg' : 'toNation';

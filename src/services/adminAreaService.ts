@@ -1,4 +1,4 @@
-import { areaAt, bboxCenter, bboxOverlaps, focusLevel, type AdminArea, type AreaMap } from '../domain/adminAreas';
+import { areaAt, areaContains, bboxCenter, bboxOverlaps, focusLevel, type AdminArea, type AreaMap } from '../domain/adminAreas';
 import type { PolygonRings } from '../domain/baseMap';
 import type { Bbox, LonLat, MapViewport, Ring } from '../domain/districtMap';
 import { mapDataRoot } from '../lib/mapData';
@@ -126,6 +126,17 @@ export class StaticAdminAreaService implements AdminAreaService {
     return sgg?.length ? areaAt(sgg, point) : inSido;
   }
 
+  /** A 시군구's 읍면동 (C's pieces). */
+  async dongList(sggCode: string): Promise<AdminArea[]> {
+    return (await this.load(`dong/${sggCode}.json`)) ?? [];
+  }
+
+  /** The 읍면동 of a 시군구 under a point; null off it. */
+  async dongAt(sggCode: string, point: LonLat): Promise<AdminArea | null> {
+    const dongs = await this.load(`dong/${sggCode}.json`);
+    return dongs?.find((a) => areaContains(a, point)) ?? null;
+  }
+
   /**
    * `stage` (the main map's steps, domain/mapStage.ts) says what to split:
    * every 시도 (A), one 시도 into 시군구 (B), or 시군구 into 읍면동 at any
@@ -163,6 +174,12 @@ export class StaticAdminAreaService implements AdminAreaService {
         return { focus: { code: 'KR', name: '전국' }, alsoFocus: [], parts: sido, others: [], heat: stage.heat, alone: true };
       }
 
+      // D: one 읍면동, the finest the map splits, alone.
+      if (stage?.level === 'dong') {
+        const dong = (await this.load(`dong/${stage.sgg}.json`, signal))?.find((a) => a.code === stage.code);
+        if (signal?.aborted) return null;
+        if (dong) return { focus: { code: dong.code, name: dong.name }, alsoFocus: [], parts: [dong], others: [], alone: true };
+      }
       if (stage?.level === 'sido') {
         const focus = sido.find((a) => a.code === stage.code);
         if (focus) {

@@ -34,7 +34,7 @@ function drawWindow(viewport: MapViewport): MapViewport {
 
 /** The land on the main map's 전국 and 시도 steps: every area's own outline; null on the other screens. */
 function plainLand(map: AreaMap, stage: AreaStage | undefined): BaseShapes | null {
-  if (!stage || stage.level === 'sgg') return null;
+  if (stage?.level !== 'nation' && stage?.level !== 'sido') return null;
   return { land: [...map.parts, ...map.others].flatMap((area) => area.polygons) };
 }
 

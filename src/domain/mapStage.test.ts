@@ -78,6 +78,16 @@ describe('settleAction', () => {
     expect(settleAction({ ...c, floorMpp: metersPerPixel(v) }, v, null).kind).toBe('refocusSgg');
   });
 
+  it('sends D back to its 시군구 once zoomed out past its floor', () => {
+    const v = view([127, 37.5], 0.01);
+    const sgg = { code: '1', name: '강남구', bbox: sido.bbox };
+    const d: MapStage = { level: 'dong', code: '1-1', name: '역삼1동', bbox: sido.bbox, floorMpp: metersPerPixel(v) / 2, sgg };
+    expect(settleAction(d, v, null)).toEqual({ kind: 'outToSgg' });
+    expect(settleAction({ ...d, floorMpp: metersPerPixel(v) }, v, null).kind).toBe('none');
+    expect(stageTitle(d)).toBe('역삼1동');
+    expect(areaStageOf(d)).toEqual({ level: 'dong', sgg: '1', code: '1-1' });
+  });
+
   it('lets B rest where it was dragged, under the 시도 in the middle', () => {
     const v = view([127, 37.5], 0.3);
     const mpp = metersPerPixel(v);

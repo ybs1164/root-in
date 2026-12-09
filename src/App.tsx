@@ -747,7 +747,7 @@ export default function App() {
   // 전국 → 시도 → 시군구: the main map's steps (A and B are tapped and pinched through; C zooms freely).
   const mapStage = useMapStage({
     map: stagedMap, viewport, mapEl, padding: mapPadding, active: tab === 'pins' && !groupOpen,
-    tapsOut: onPinHome && railMode === 'menu' && !searchOpen && !activePinId && !preview,
+    taps: onPinHome && railMode === 'menu' && !searchOpen && !activePinId && !preview,
   });
   // A and B: no free zoom, no nearby places, no long press.
   const stepped = mapStage.stage.level === 'nation' || mapStage.stage.level === 'sido';
@@ -802,7 +802,9 @@ export default function App() {
     // Nor out at 전국 or a 시도: only my pins are drawn there (nor anywhere, while NEARBY_PLACES_SHOWN is off).
     mapRef.current?.setNearbyPlaces(groupOpen || stepped || !NEARBY_PLACES_SHOWN ? [] : unpinnedNearby);
   }, [unpinnedNearby, mapProvider, groupOpen, stepped]);
-  const stageMarksShown = tab === 'pins' && !groupOpen && stepped;
+  // A and B's names and pings; C's 읍면동 names, out of a route's way.
+  const stageMarksShown = tab === 'pins' && !groupOpen &&
+    (stepped || (mapStage.stage.level === 'sgg' && !routeMode));
   useEffect(() => {
     mapRef.current?.setStageMarks(stageMarksShown ? stageMarks.marks : []);
   }, [stageMarks.marks, stageMarksShown, mapProvider]);
