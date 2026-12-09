@@ -56,6 +56,7 @@ export class KakaoCourseMap implements CourseMap {
   private parkPolygons: KakaoPolygon[] = [];
   private roadLines: KakaoPolyline[] = [];
   private shadowPolygons: KakaoPolygon[] = [];
+  private maskPolygons: KakaoPolygon[] = [];
   private tintShown = true;
   private areaLabels = new Map<string, { label: AreaLabel; marker: KakaoOverlay }>();
   private readonly container: HTMLElement;
@@ -144,6 +145,7 @@ export class KakaoCourseMap implements CourseMap {
     this.landPolygons.forEach((o) => o.setOptions({ fillColor: this.layerColour('base-land') }));
     this.parkPolygons.forEach((o) => o.setOptions({ fillColor: this.layerColour('base-parks') }));
     this.roadLines.forEach((o) => o.setOptions({ strokeColor: this.layerColour('base-roads') }));
+    this.maskPolygons.forEach((o) => o.setOptions({ fillColor: this.layerColour('area-mask') }));
     this.recolourTints();
   }
 
@@ -157,7 +159,8 @@ export class KakaoCourseMap implements CourseMap {
     const before = this.areas;
     this.areas = shapes;
     if (!shapes) {
-      [this.areaCover, ...this.partPolygons, ...this.landPolygons, ...this.shadowPolygons, ...this.parkPolygons, ...this.roadLines].forEach((o) => o?.setMap(null));
+      [this.areaCover, ...this.partPolygons, ...this.landPolygons, ...this.shadowPolygons, ...this.parkPolygons, ...this.roadLines, ...this.maskPolygons].forEach((o) => o?.setMap(null));
+      this.maskPolygons = [];
       this.areaCover = null;
       this.partPolygons = [];
       this.landPolygons = [];
@@ -177,6 +180,9 @@ export class KakaoCourseMap implements CourseMap {
       if (!before || before.parts !== shapes.parts) {
         this.shadowPolygons = this.reshape(this.shadowPolygons, shapes.partsDrop ?? [], () => this.shadowFill(), Z['area-shadow']);
         this.partPolygons = this.reshape(this.partPolygons, shapes.parts, (i) => this.tint(i), Z['area-parts']);
+      }
+      if (!before || before.mask !== shapes.mask) {
+        this.maskPolygons = this.reshape(this.maskPolygons, shapes.mask ?? [], () => ({ fillColor: this.layerColour('area-mask'), fillOpacity: 1 }), Z['area-mask']);
       }
     }
     syncAreaLabels(this.areaLabels, shapes?.labels ?? [], {

@@ -11,7 +11,7 @@ import type { PolygonRings } from '../domain/baseMap';
  * Kept apart from the MapLibre class so the stack and its data can be tested
  * without a WebGL canvas.
  */
-export type MapLayerId = 'area-cover' | 'base-land' | 'area-shadow' | 'area-parts' | 'base-parks' | 'base-roads';
+export type MapLayerId = 'area-cover' | 'base-land' | 'area-shadow' | 'area-parts' | 'base-parks' | 'base-roads' | 'area-mask';
 
 export interface MapLayerSpec {
   id: MapLayerId;
@@ -41,6 +41,8 @@ export const MAP_LAYERS: MapLayerSpec[] = [
   { id: 'area-parts', source: 'area-parts', type: 'fill', token: '--map-tint', fallback: 'rgba(108, 144, 216, 0.12)', tones: TONE_TOKENS },
   { id: 'base-parks', source: 'base-parks', type: 'fill', token: '--map-park', fallback: '#b9d4c0' },
   { id: 'base-roads', source: 'base-roads', type: 'line', token: '--map-road', fallback: '#f6f7fb' },
+  // The main map's steps show only their own land: the page colour over the rest (AreaShapes.mask).
+  { id: 'area-mask', source: 'area-mask', type: 'fill', token: '--map-open-sea', fallback: '#ffffff' },
 ];
 
 /** How strong the hard shadow is. */
@@ -75,6 +77,8 @@ export function mapSourceData(source: string, areas: AreaShapes | null): GeoJSON
       return collection(polygons(areas?.partsOutline ?? []));
     case 'area-drop':
       return collection(polygons(areas?.partsDrop ?? []));
+    case 'area-mask':
+      return collection(polygons(areas?.mask ?? []));
     case 'area-parts':
       return collection(polygons(areas?.parts ?? [], areas?.partTones));
     default:
@@ -89,7 +93,7 @@ export const BASE_SOURCES = ['area-cover', 'base-land', 'base-parks', 'base-road
  * (`others`) are not drawn: they are just land (2026-10-20 decision, §6-1),
  * and a filled 동 would cover the river running through it.
  */
-export const AREA_SOURCES = ['area-cover', 'area-drop', 'area-parts'];
+export const AREA_SOURCES = ['area-cover', 'area-drop', 'area-parts', 'area-mask'];
 
 /**
  * How many land polygons the Kakao map gets at most: there, every polygon is

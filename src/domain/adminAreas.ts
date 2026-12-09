@@ -34,6 +34,11 @@ export interface AreaMap {
    * 7:2:1 tones. Drawn as tones `PART_TONES` and up (`HEAT_TOKENS`).
    */
   heat?: Record<string, number>;
+  /**
+   * The main map's steps: only these parts show, everything around them
+   * (neighbours, land, water) is hidden under `AreaShapes.mask`.
+   */
+  alone?: boolean;
 }
 
 /** Which area a drawn polygon belongs to, for its name label. */
@@ -68,6 +73,12 @@ export interface AreaShapes {
   partsOutline?: PolygonRings[];
   /** Its shadow: the silhouette moved right and down by `DROP_PX`, less the silhouette itself (screen px, so the fill never darkens the 동). */
   partsDrop?: PolygonRings[];
+  /**
+   * With `AreaMap.alone`: the page colour over everything but the parts
+   * (and a margin for their shadow) — a world-sized polygon with the parts
+   * cut out, and enclaves of other areas filled back in.
+   */
+  mask?: PolygonRings[];
   /** Water, land, parks and roads for the same region (docs/plan-mainmap-style.md M2); missing where the base map didn't load. */
   base?: BaseShapes;
 }
@@ -533,6 +544,7 @@ function screenTools(map: AreaMap, viewport: MapViewport, cache?: AreaShapeCache
       partTones: parts.tones,
       ...(extra.outline ? { partsOutline: rings(extra.outline) } : {}),
       ...(extra.drop ? { partsDrop: rings(extra.drop) } : {}),
+      ...(map.alone ? { mask: maskOf(rings(offset(shaped.flatMap((sh) => (sh.part ? sh.paths : [])), MASK_PX))) } : {}),
       // From the source outlines, so it doesn't depend on the current zoom.
       focus: { code: map.focus.code, bearing: rectangleBearing(map.parts.flatMap((a) => a.polygons)) },
     };
@@ -680,6 +692,26 @@ export function renderAreaMap(map: AreaMap, viewport: MapViewport, cache?: AreaS
   const moved = outline.map((path) => path.map((p) => ({ X: p.X + DROP_PX.dx * SCALE, Y: p.Y - DROP_PX.dy * SCALE })));
   const drop = boolean(ClipperLib.ClipType.ctDifference, moved, outline);
   return finish(shaped, { tones, outline, drop });
+}
+
+/** The mask stays this far (px) off the parts, so their shadow and gaps still show. */
+const MASK_PX = 6;
+/** Wider than the country: what the mask covers. */
+const MASK_WORLD: Ring = [[100, 15], [160, 15], [160, 55], [100, 55], [100, 15]];
+
+const signedArea = (ring: Ring) => ring.reduce((sum, [x, y], i) => {
+  const [nx, ny] = ring[(i + 1) % ring.length];
+  return sum + x * ny - nx * y;
+}, 0);
+/** `ring` wound the given way (Kakao reads a polygon's later paths as holes only when they wind against the first). */
+const wound = (ring: Ring, ccw: boolean): Ring => ((signedArea(ring) > 0) === ccw ? ring : [...ring].reverse());
+
+/** The world with the shown areas cut out, and the holes in them (other areas' enclaves) filled back in. */
+function maskOf(shown: PolygonRings[]): PolygonRings[] {
+  return [
+    [wound(MASK_WORLD, true), ...shown.map(([outer]) => wound(outer, false))],
+    ...shown.flatMap(([, ...holes]) => holes.map((hole) => [wound(hole, true)])),
+  ];
 }
 
 /** How far the shadow falls, right and down (px; screen up is +Y in the projection). */

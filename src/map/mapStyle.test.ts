@@ -9,7 +9,7 @@ const withBase: AreaShapes = { ...areas, base: { land: [[ring]] } };
 
 describe('main map style', () => {
   it('draws roads and parks over the land and district tints', () => {
-    expect(MAP_LAYERS.map((l) => l.id)).toEqual(['area-cover', 'base-land', 'area-shadow', 'area-parts', 'base-parks', 'base-roads']);
+    expect(MAP_LAYERS.map((l) => l.id)).toEqual(['area-cover', 'base-land', 'area-shadow', 'area-parts', 'base-parks', 'base-roads', 'area-mask']);
     expect(MAP_LAYERS.find((l) => l.id === 'base-roads')?.type).toBe('line');
     expect(MAP_LAYERS.find((l) => l.id === 'area-shadow')!.source).toBe('area-drop');
     expect(MAP_LAYERS.find((l) => l.id === 'area-parts')!.tones).toEqual([

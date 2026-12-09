@@ -43,11 +43,10 @@ interface Options {
 }
 
 /**
- * The main map's three steps (domain/mapStage.ts): A every 시도, B one 시도,
- * C a 시군구 and closer. Taps and pinches on A and B step between them, C
- * zoomed out past where it was fitted goes back to B, B dragged snaps to the
- * 시도 in the middle, and a move the app makes to a place (a search, a pin,
- * a route) lands in C.
+ * The main map's steps (domain/mapStage.ts): A every 시도, B one 시도, C a
+ * 시군구 and closer. Taps and pinches on A and B step between them, C
+ * zoomed out past where it was fitted goes back to B, and a move the app
+ * makes to a place (a search, a pin, a route) lands in C.
  */
 export function useMapStage({ map, viewport, mapEl, padding, active }: Options): {
   stage: MapStage;
@@ -92,7 +91,8 @@ export function useMapStage({ map, viewport, mapEl, padding, active }: Options):
     const id = ++stepping.current;
     busy.current = true;
     setStage(next);
-    current.setStageLock({ pan: false, zoom: next.level !== 'sgg', place: next.level !== 'sgg' });
+    const out = next.level === 'nation' || next.level === 'sido';
+    current.setStageLock({ pan: out, zoom: out, place: out });
     // The areas are drawn for where the map will land while it glides there
     // (not for each frame of the glide, which only kept the worker busy).
     const box = fitBox();
@@ -225,7 +225,8 @@ export function useMapStage({ map, viewport, mapEl, padding, active }: Options):
     let tap: { x: number; y: number; at: number } | null = null;
     const down = (e: PointerEvent) => {
       const target = e.target as Element | null;
-      tap = e.isPrimary && el.contains(target) && !target?.closest('button, a, input, textarea')
+      // Pins, places and stops answer their own taps.
+      tap = e.isPrimary && el.contains(target) && !target?.closest('button, a, input, textarea, .map-marker')
         ? { x: e.clientX, y: e.clientY, at: performance.now() } : null;
     };
     const up = (e: PointerEvent) => {

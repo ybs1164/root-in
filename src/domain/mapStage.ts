@@ -8,7 +8,10 @@ import { metersPerPixel } from './districtMap';
  * B `sido` — one 시도 fitted and split into its 시군구, panned (the 시도 in the
  *   middle takes over where it stops), no free zoom;
  * C `sgg` — one 시군구 and closer, zoomed and panned freely, not out past
- *   where it was fitted (`floorMpp`) — trying to steps back to B.
+ *   where it was fitted (`floorMpp`) — trying to steps back to B. The
+ *   steps stop there: no zooming into a 읍면동 by tap (2026-12-09).
+ * A and B can't be dragged (2026-12-09), and every step shows only its own
+ * land: the rest is hidden (`AreaMap.alone`).
  */
 export type MapStage =
   | { level: 'nation' }
@@ -181,7 +184,8 @@ export const viewportCenter = ({ bounds }: MapViewport): LonLat =>
 /**
  * What to do once the map comes to rest, outside a step the app made itself.
  * `fitted` is where the last step left the map (center, meters per pixel).
- * A and B stay where they were dragged to; B takes the 시도 now in the middle.
+ * A and B can't be dragged, but the app may move them (B then takes the
+ * 시도 now in the middle).
  */
 export function settleAction(stage: MapStage, viewport: MapViewport, fitted: { center: LonLat; mpp: number } | null): SettleAction {
   const mpp = metersPerPixel(viewport);
