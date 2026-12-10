@@ -92,7 +92,6 @@ import { usePrivacy } from './hooks/usePrivacy';
 import { hasHome } from './domain/privacy';
 import type { CourseStop, PlaceRef, Course, SharedCourse } from './types/course';
 import type { Pin } from './types/pin';
-import AimCross from './components/AimCross';
 import ToastBar from './components/ToastBar';
 import { useAppTheme } from './hooks/useAppTheme';
 import { useCameraShot } from './hooks/useCameraShot';
@@ -100,7 +99,6 @@ import { useCategorySharing } from './hooks/useCategorySharing';
 import { useGroupMapTaps } from './hooks/useGroupMapTaps';
 import { useGroupSeen } from './hooks/useGroupSeen';
 import { useHomeHistory } from './hooks/useHomeHistory';
-import { usePanAim } from './hooks/usePanAim';
 import { useBareMapTap, useRouteStrokes } from './hooks/useRouteStrokes';
 import { useToast } from './hooks/useToast';
 import { measureMapPadding, STEP_GLIDE_MS } from './lib/mapPadding';
@@ -1322,18 +1320,6 @@ export default function App() {
     if (center) void openNewPinAt(center, source);
   };
 
-  // Dragging the map on the pin screen (nothing else open): a crosshair at
-  // its middle with the name of the place under it, kept up to date as it
-  // moves. Up the moment a press on the map starts moving it (a tap on a pin
-  // that centres the map doesn't), gone the moment the finger lifts. Names:
-  // nearby icons name the point immediately. Address lookups fill empty spots,
-  // one at a time, without ever showing a reply for an earlier camera position.
-  const aimable = tab === 'pins' && !onPage && !routeMode && !searchOpen && !preview && !activePinId && !stepped;
-  const aim = usePanAim({ on: aimable, searchService, mapEl, mapEvents, nearby: nearbyContext });
-  useEffect(() => {
-    aim.refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nearbyPlaces, viewport]);
 
   // We Now's list is home. The map, or a group or TODAY open on We Now, pushes
   // a history entry so the browser's back comes home first; leaving some
@@ -2027,7 +2013,6 @@ export default function App() {
         />
       )}
 
-      {aimable && <AimCross on={aim.aiming} name={aim.name} />}
 
       <div
         ref={barEl}
