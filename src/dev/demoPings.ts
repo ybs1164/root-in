@@ -1,5 +1,6 @@
 import { dateKey } from '../domain/diary';
 import type { StoredPing } from '../domain/dayPings';
+import type { PlaceKind } from '../domain/placeKinds';
 import { loadPings, savePings } from '../services/pingRepository';
 import { savePingPhoto } from '../services/pingPhotoRepository';
 
@@ -13,17 +14,17 @@ import { savePingPhoto } from '../services/pingPhotoRepository';
  */
 const FLAG = 'goodroot:demo-pings:v1';
 
-const PLACES: Array<[string, [number, number]]> = [
-  ['광화문', [126.9769, 37.5759]],
-  ['서촌 카페', [126.9707, 37.5794]],
-  ['통인시장', [126.97, 37.5809]],
-  ['경복궁', [126.977, 37.5796]],
-  ['성수 카페거리', [127.056, 37.5446]],
-  ['서울숲', [127.0374, 37.5444]],
-  ['망원시장', [126.905, 37.556]],
-  ['망원 한강공원', [126.896, 37.552]],
-  ['명동성당', [126.987, 37.5633]],
-  ['남대문시장', [126.9775, 37.5592]],
+const PLACES: Array<[string, [number, number], PlaceKind]> = [
+  ['광화문', [126.9769, 37.5759], 'landmark'],
+  ['서촌 카페', [126.9707, 37.5794], 'cafe'],
+  ['통인시장', [126.97, 37.5809], 'market'],
+  ['경복궁', [126.977, 37.5796], 'heritage'],
+  ['성수 카페거리', [127.056, 37.5446], 'cafe'],
+  ['서울숲', [127.0374, 37.5444], 'park'],
+  ['망원시장', [126.905, 37.556], 'market'],
+  ['망원 한강공원', [126.896, 37.552], 'park'],
+  ['명동성당', [126.987, 37.5633], 'church'],
+  ['남대문시장', [126.9775, 37.5592], 'market'],
 ];
 
 /** Days back from today → the day's pings: [place, time, with a photo]. Missing days have none. */
@@ -51,8 +52,8 @@ export function buildDemoPings(now = new Date()): DemoPing[] {
     PLAN[back].forEach(([place, time, photo], i) => {
       const [h, m] = time.split(':').map(Number);
       const at = new Date(date.getFullYear(), date.getMonth(), date.getDate(), h, m);
-      const [name, center] = PLACES[place];
-      out.push({ ping: { id: `demo-${day}-${i}`, day, at: at.toISOString(), name, center, local: true }, photo });
+      const [name, center, kind] = PLACES[place];
+      out.push({ ping: { id: `demo-${day}-${i}`, day, at: at.toISOString(), name, center, kind, local: true }, photo });
     });
   }
   return out;

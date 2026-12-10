@@ -7,11 +7,11 @@ import { metersPerPixel } from './districtMap';
  * A `nation` — every 시도;
  * B `sido` — one 시도 fitted and split into its 시군구;
  * C `sgg` — one 시군구 fitted and split into its 읍면동;
- * D `dong` — one 읍면동 of C, zoomed and panned freely, not out past where it
- *   was fitted (`floorMpp`) — trying to steps back to C.
- * A, B and C are fixed fits (2026-12-09): no dragging, and a pinch or wheel
- * steps between them; every step shows only its own
- * land: the rest is hidden (`AreaMap.alone`).
+ * D `dong` — one 읍면동 of C.
+ * Taps step (on the land in, on the blank space around it back); a pinch or
+ * wheel (2026-12-10) only zooms the step in for a closer look and back out to
+ * where it was fitted, never past it, and never changes the step. Every step
+ * shows only its own land: the rest is hidden (`AreaMap.alone`).
  */
 export type MapStage =
   | { level: 'nation' }
@@ -21,25 +21,35 @@ export type MapStage =
 
 /**
  * What the area worker splits for a stage: everything into 시도, one 시도 into
- * 시군구, or 시군구 into 읍면동. A and B colour each piece by how many of my
- * pings are in it, against the most pinged one (`heat`: area code → `heatLevel`).
+ * 시군구, or 시군구 into 읍면동. A, B and C colour each piece by how many of
+ * my pings are in it (`heat`: area code → `heatLevels`).
  */
 export type AreaStage =
   | { level: 'nation'; heat?: Record<string, number> }
   | { level: 'sido'; code: string; heat?: Record<string, number> }
-  | { level: 'sgg'; code?: string }
+  | { level: 'sgg'; code?: string; heat?: Record<string, number> }
   | { level: 'dong'; sgg: string; code: string };
 
-/** Shades: none, then three steps up to the most pinged piece on the step. */
-export const HEAT_LEVELS = 4;
+/** Among the pinged pieces: the top this share is the deepest shade… */
+export const HEAT_TOP = 0.1;
+/** …and the bottom this share the lightest. */
+export const HEAT_BOTTOM = 0.5;
+
 /**
- * A piece's shade relative to the most pinged piece shown with it: none for
- * no pings, then the thirds of that most — so the most pinged is always the
- * deepest, whether it has 3 pings or 300.
+ * Each piece's shade by my pings in it (2026-12-10), ranked among the pieces
+ * shown with it: 0 none, then of the pinged ones the bottom half 1, the top
+ * tenth 3 (the most pinged always), the rest 2. Pieces with the same count
+ * share a shade: a piece's rank is how many pinged pieces have more.
  */
-export function heatLevel(count: number, most: number): number {
-  if (count <= 0 || most <= 0) return 0;
-  return Math.min(HEAT_LEVELS - 1, Math.max(1, Math.ceil(((HEAT_LEVELS - 1) * count) / most)));
+export function heatLevels(counts: Map<string, number>): Record<string, number> {
+  const pinged = [...counts.values()].filter((n) => n > 0);
+  const heat: Record<string, number> = {};
+  for (const [code, count] of counts) {
+    if (count <= 0) { heat[code] = 0; continue; }
+    const above = pinged.filter((n) => n > count).length;
+    heat[code] = above < pinged.length * HEAT_TOP ? 3 : above >= pinged.length * HEAT_BOTTOM ? 1 : 2;
+  }
+  return heat;
 }
 
 export function areaStageOf(stage: MapStage): AreaStage {
@@ -181,7 +191,13 @@ export type SettleAction =
   | { kind: 'toSgg'; at: LonLat }
   | { kind: 'refocusSido'; at: LonLat }
   | { kind: 'refocusSgg'; at: LonLat }
-  | { kind: 'outToSgg' };
+  | { kind: 'outToSgg' }
+  | { kind: 'refit' };
+
+/** Zoomed back out this close to a step's fit, it counts as all the way out. */
+export const FLOOR_REACHED = 0.97;
+/** Dragged this far (px) off the fit while all the way out: the step glides back into place. */
+export const REFIT_PX = 12;
 
 export const viewportCenter = ({ bounds }: MapViewport): LonLat =>
   [(bounds.west + bounds.east) / 2, (bounds.south + bounds.north) / 2];
@@ -189,13 +205,27 @@ export const viewportCenter = ({ bounds }: MapViewport): LonLat =>
 /**
  * What to do once the map comes to rest, outside a step the app made itself.
  * `fitted` is where the last step left the map (center, meters per pixel).
- * A and B can't be dragged, but the app may move them (B then takes the
- * 시도 now in the middle); D zoomed out past its floor goes back to its C.
+ * The user's own zooming and dragging (`by: 'user'`) never changes the step:
+ * back out at the fit (`floorMpp`) but dragged off it, the step glides back.
+ * The app's moves (a search, a pin, a route) may: B takes the 시도 now in the
+ * middle, A or B zoomed in to a place is C, C or D zoomed out past its floor
+ * steps back.
  */
-export function settleAction(stage: MapStage, viewport: MapViewport, fitted: { center: LonLat; mpp: number } | null): SettleAction {
+export function settleAction(
+  stage: MapStage, viewport: MapViewport, fitted: { center: LonLat; mpp: number } | null,
+  by: 'app' | 'user' = 'app', floorMpp: number | null = null,
+): SettleAction {
   const mpp = metersPerPixel(viewport);
   const center = viewportCenter(viewport);
   if (!Number.isFinite(mpp) || mpp <= 0) return { kind: 'none' };
+  // (C before it knows its 시군구 takes the one it rests on, however it got there.)
+  if (by === 'user' && !(stage.level === 'sgg' && !stage.code)) {
+    if (!floorMpp || !fitted || mpp < floorMpp * FLOOR_REACHED) return { kind: 'none' };
+    const lat = (center[1] * Math.PI) / 180;
+    const dx = (center[0] - fitted.center[0]) * M_PER_DEG_LON_EQ * Math.cos(lat);
+    const dy = (center[1] - fitted.center[1]) * M_PER_DEG_LAT;
+    return Math.hypot(dx, dy) / mpp > REFIT_PX ? { kind: 'refit' } : { kind: 'none' };
+  }
   // D stays on its 읍면동 wherever it's dragged; zoomed out past its floor it's C again.
   if (stage.level === 'dong') {
     return stage.floorMpp && mpp > stage.floorMpp * FLOOR_SLACK ? { kind: 'outToSgg' } : { kind: 'none' };
@@ -209,12 +239,4 @@ export function settleAction(stage: MapStage, viewport: MapViewport, fitted: { c
   if (fitted && mpp < fitted.mpp * DIVE_RATIO) return { kind: 'toSgg', at: center };
   if (stage.level === 'sido') return { kind: 'refocusSido', at: center };
   return { kind: 'none' };
-}
-
-/** Where a zoom gesture leads: in = a step closer, out = a step back (A has no out, C and D go out by their floor). */
-export function zoomStep(stage: MapStage, direction: 'in' | 'out'): 'toSido' | 'toSgg' | 'toDong' | 'toNation' | null {
-  if (stage.level === 'nation') return direction === 'in' ? 'toSido' : null;
-  if (stage.level === 'sido') return direction === 'in' ? 'toSgg' : 'toNation';
-  if (stage.level === 'sgg') return direction === 'in' ? 'toDong' : 'toSido';
-  return null;
 }

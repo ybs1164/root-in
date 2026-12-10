@@ -1,5 +1,5 @@
 import * as clipperNs from 'clipper-lib';
-import { roadWidthPx, type BaseMap, type PolygonRings } from './baseMap';
+import { roadWidthPx, steadyRoadWidthPx, type BaseMap, type PolygonRings } from './baseMap';
 import { smoothClosed } from './curves';
 import { metersPerPixel, type MapViewport, type Ring } from './districtMap';
 
@@ -131,11 +131,12 @@ function inPath(p: Pt, path: Pt[]): boolean {
 }
 
 /** The base map shaped for this screen (see `BaseShapes`). */
-export function shapeBaseMap(base: BaseMap, viewport: MapViewport): BaseShapes {
+export function shapeBaseMap(base: BaseMap, viewport: MapViewport, options: { steadyRoads?: boolean } = {}): BaseShapes {
   const mpp = metersPerPixel(viewport);
+  const width = options.steadyRoads ? steadyRoadWidthPx : roadWidthPx;
   const detail = {
     parks: mpp <= 60 ? base.parks : [],
-    roads: mpp <= 30 ? base.roads.map((road) => ({ path: road.path, tier: road.tier, width: roadWidthPx(road.tier, mpp) })).filter((road) => road.width > 0) : [],
+    roads: mpp <= 30 ? base.roads.map((road) => ({ path: road.path, tier: road.tier, width: width(road.tier, mpp) })).filter((road) => road.width > 0) : [],
   };
   const scale = screenScale(viewport);
   // Screen px (y down, as on screen), in Clipper's integer units.

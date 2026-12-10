@@ -1,15 +1,32 @@
 import { areaContains, type AdminArea } from './adminAreas';
 import type { StoredPing } from './dayPings';
 import type { LonLat, MapViewport } from './districtMap';
-import { heatLevel } from './mapStage';
+import { heatLevels } from './mapStage';
+import { poiStickerUrl } from './poiAppearance';
+import type { PlaceKind } from './placeKinds';
 
-/** A name or one of my pings, laid on A or B's pieces (not tappable: a tap there picks the area). */
+/**
+ * Laid on the main map's steps: an area's name; one of my pings (`ping`, A:
+ * a pin and its place's name); a kind of place I pinged there (`sort`, B: its
+ * sticker alone, one per kind); or (`spot`, C and D) a ping's pin right where
+ * it was taken, its place's name under it. Only spots take taps (the ping's
+ * place opens); elsewhere a tap picks the area under the mark.
+ */
 export interface StageMark {
   key: string;
-  kind: 'name' | 'ping';
+  kind: 'name' | 'ping' | 'sort' | 'spot';
   center: LonLat;
   label: string;
+  /** `sort`: the kind whose sticker it shows. */
+  placeKind?: PlaceKind;
+  /** `spot`: the ping it stands for. */
+  ping?: StoredPing;
 }
+
+/** A ping whose place's kind is unknown (or has no sticker) shows as a building, as a pin does. */
+export const UNKNOWN_KIND: PlaceKind = 'building';
+/** The kind whose sticker stands for a ping on B. */
+export const pingKind = (ping: StoredPing): PlaceKind => (ping.kind && poiStickerUrl(ping.kind) ? ping.kind : UNKNOWN_KIND);
 
 /** How many of my latest pings each piece shows. */
 export const PINGS_PER_AREA = 3;
@@ -29,12 +46,28 @@ export function pingsByArea(areas: AdminArea[], pings: StoredPing[]): Map<string
   return by;
 }
 
-/** Each area's shade (`heatLevel`) by how many of my pings are in it, against the most pinged area. */
+/** Each area's shade (`heatLevels`) by how many of my pings are in it. */
 export function heatByArea(by: Map<string, StoredPing[]>): Record<string, number> {
-  const heat: Record<string, number> = {};
-  const most = Math.max(0, ...[...by.values()].map((list) => list.length));
-  for (const [code, list] of by) heat[code] = heatLevel(list.length, most);
-  return heat;
+  return heatLevels(new Map([...by].map(([code, list]) => [code, list.length])));
+}
+
+/**
+ * C and D (2026-12-10): a pin for each place I pinged in these areas, where it
+ * is, its tip on the spot (no name: the pins already say where). Pings at the
+ * same place (~10 m) draw one pin.
+ */
+export function pingSpots(by: Map<string, StoredPing[]>): StageMark[] {
+  const seen = new Set<string>();
+  const marks: StageMark[] = [];
+  for (const list of by.values()) {
+    for (const ping of list) {
+      const at = `${ping.center[0].toFixed(4)},${ping.center[1].toFixed(4)}`;
+      if (seen.has(at)) continue;
+      seen.add(at);
+      marks.push({ key: `spot:${ping.id}`, kind: 'spot', center: ping.center, label: cut(ping.name, SPOT_NAME_MAX), ping });
+    }
+  }
+  return marks;
 }
 
 interface Box { x0: number; y0: number; x1: number; y1: number }
@@ -70,6 +103,20 @@ const NAME_CHAR_W = 12;
 /** The name sits this far below the middle of its land (.map-stage-name's offset). */
 export const NAME_DROP_PX = 10;
 const PING_H = 26;
+/** B's kind stickers: this square, laid side by side. */
+export const SORT_PX = 22;
+/** B's stickers grow with the map only a little (2026-12-11): this power of the zoom, within these bounds. */
+const GROW_POWER = 0.3;
+const GROW_MIN = 0.7;
+const GROW_MAX = 1.8;
+
+/** How much bigger B's stickers draw: the map zoomed from `laidMpp` (their layout) to `mpp`, softened. */
+export function stageGrow(laidMpp: number, mpp: number): number {
+  if (!(laidMpp > 0 && mpp > 0)) return 1;
+  return Math.min(GROW_MAX, Math.max(GROW_MIN, (laidMpp / mpp) ** GROW_POWER));
+}
+/** A spot's place name is cut to this many characters (…). */
+const SPOT_NAME_MAX = 10;
 const PING_ICON_W = 22;
 const PING_CHAR_W = 12;
 const GAP_PX = 4;
@@ -91,6 +138,7 @@ export function placeStageMarks(
   by: Map<string, StoredPing[]>,
   viewport: MapViewport,
   shortName: (name: string) => string,
+  sorts = false,
 ): StageMark[] {
   if (!(viewport.widthPx > 0 && viewport.bounds.east > viewport.bounds.west)) return [];
   const { project, unproject } = projector(viewport);
@@ -165,6 +213,22 @@ export function placeStageMarks(
     marks.push({ key: `name:${area.code}`, kind: 'name', center: unproject(best.x, best.y), label });
     return { area, main, box };
   });
+
+  // B (2026-12-11): every ping I took in the area as its place kind's
+  // sticker, right where it was taken (one per spot) — no names, no pins.
+  if (sorts) {
+    const seen = new Set<string>();
+    for (const { area } of middles) {
+      for (const ping of by.get(area.code) ?? []) {
+        const at = `${ping.center[0].toFixed(4)},${ping.center[1].toFixed(4)}`;
+        if (seen.has(at)) continue;
+        seen.add(at);
+        const kind = pingKind(ping);
+        marks.push({ key: `sort:${ping.id}`, kind: 'sort', center: ping.center, label: kind, placeKind: kind, ping });
+      }
+    }
+    return marks;
+  }
 
   for (const { area, main, box } of middles) {
     const pings = (by.get(area.code) ?? []).slice(0, PINGS_PER_AREA);

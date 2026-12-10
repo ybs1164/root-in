@@ -98,6 +98,7 @@ export interface KakaoMapInstance {
   relayout(): void;
   setDraggable(draggable: boolean): void;
   setZoomable(zoomable: boolean): void;
+  setMaxLevel(level: number): void;
   getProjection(): { coordsFromContainerPoint(point: unknown): KakaoLatLng; containerPointFromCoords(latlng: KakaoLatLng): { x: number; y: number } };
 }
 

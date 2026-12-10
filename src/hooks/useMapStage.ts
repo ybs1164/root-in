@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { metersPerPixel, type Bbox, type LonLat, type MapViewport } from '../domain/districtMap';
 import {
-  NATION_BBOX, areaStageOf, fitBboxOf, fitMpp, fitViewport, settleAction, stageTitle, viewportCenter, zoomStep,
+  NATION_BBOX, areaStageOf, fitBboxOf, fitMpp, fitViewport, settleAction, stageTitle, viewportCenter,
   type AreaStage, type MapStage,
 } from '../domain/mapStage';
 import { StaticAdminAreaService } from '../services/adminAreaService';
@@ -17,20 +17,31 @@ const STEP_GLIDE_MS = 450;
  * drawn by then (for the landing spot), so this costs nothing on screen.
  */
 const STEP_SETTLE_MS = 150;
-/** A two-finger spread past this ratio (or a pinch under its inverse) is one step in (or out). */
-const PINCH_STEP = 1.2;
-/** Wheel travel (px) that makes one step; then a pause before the next. */
-const WHEEL_STEP = 60;
-const WHEEL_REST_MS = 500;
 /** A tap on A or B: no further than this from where it went down, and quicker than a long press. */
 const TAP_SLOP_PX = 10;
 const TAP_MS = 450;
 /** Room the step's name takes under the search bar, on top of the usual padding. */
-const TITLE_ROOM_PX = 50;
+const TITLE_ROOM_PX = 68;
 
 let areas: StaticAdminAreaService | null = null;
 /** The area files on the main thread (the worker has its own copy for drawing). */
 export const areaService = () => (areas ??= new StaticAdminAreaService());
+
+/**
+ * A tapped sticker or ping opens D this close on it (meters per CSS pixel,
+ * street level — about 370m across a phone, 2026-12-11).
+ */
+const CLOSE_MPP = 0.73;
+
+/** A square box around `at` that fits the padded `box` at `mpp`. */
+function closeBbox(at: LonLat, box: { width: number; height: number; padding: MapPadding }, mpp: number): Bbox {
+  const w = Math.max(box.width - box.padding.left - box.padding.right, 40);
+  const h = Math.max(box.height - box.padding.top - box.padding.bottom, 40);
+  const half = (mpp * Math.min(w, h)) / 2;
+  const dLat = half / 110_540;
+  const dLon = half / (111_320 * Math.cos((at[1] * Math.PI) / 180));
+  return { west: at[0] - dLon, east: at[0] + dLon, south: at[1] - dLat, north: at[1] + dLat };
+}
 
 const corners = (b: Bbox): [number, number][] => [[b.west, b.south], [b.east, b.north]];
 
@@ -51,23 +62,28 @@ interface Options {
 
 /**
  * The main map's steps (domain/mapStage.ts): A every 시도, B one 시도, C a
- * 시군구 and closer, D one of its 읍면동. Taps and pinches on A and B step
- * between them, a tap on C's land goes into D, a tap on the blank space
- * around B, C or D steps back, C or D zoomed out past where it was fitted
- * goes back a step, and a move the app
- * makes to a place (a search, a pin, a route) lands in C.
+ * 시군구, D one of its 읍면동. A tap on the land steps in, one on the blank
+ * space around it steps back; pinching and the wheel only zoom the step in
+ * and back out to its fit. A move the app makes to a place (a search, a pin,
+ * a route) lands in C.
  */
 export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Options): {
   stage: MapStage;
   areaStage: AreaStage;
-  /** The screen to draw the areas for: where a step will land while it glides, else null (the map's own). */
+  /**
+   * The screen to draw the areas for: the step's fit (where it lands), kept
+   * on A, B and C while they're zoomed so the shapes and their colours stay
+   * as they are; null before the first step and once D has landed (the map's own).
+   */
   areaViewport: MapViewport | null;
   title: string;
+  /** Straight to D for the 읍면동 under a place; true once landed there. */
+  diveTo: (at: LonLat) => Promise<boolean>;
 } {
   const [stage, setStageState] = useState<MapStage>({ level: 'sgg', code: null, name: '', bbox: null, floorMpp: null });
   // What the area worker splits: set as a step's move ends, so the old split stays up while it glides.
   const [areaStage, setAreaStage] = useState<AreaStage>({ level: 'sgg' });
-  // Where a step's glide will land, while it glides: what the areas are drawn for meanwhile.
+  // Where the step is fitted: what its areas are drawn for, gliding there and zoomed in or out after.
   const [landing, setLanding] = useState<MapViewport | null>(null);
   const stageRef = useRef(stage);
   const viewportRef = useRef(viewport);
@@ -83,6 +99,16 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
   const fitted = useRef<{ center: LonLat; mpp: number } | null>(null);
   // Area lookups answer late: only the newest counts.
   const lookup = useRef(0);
+  // The step's fit: the farthest out the user may zoom (in meters per pixel).
+  const floor = useRef<number | null>(null);
+  // The app's moves of the map seen so far (`StagedCourseMap.appMoves`): a rest after none is the user's.
+  const seenMoves = useRef(0);
+
+  /** The user may zoom out to `floorMpp` and no further (the map is at `mpp` now). */
+  const holdFloor = useCallback((floorMpp: number, mpp: number) => {
+    floor.current = floorMpp;
+    latest.current.map?.holdZoomOut(floorMpp / mpp);
+  }, []);
 
   const setStage = useCallback((next: MapStage) => {
     stageRef.current = next;
@@ -113,12 +139,16 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
     await new Promise((resolve) => setTimeout(resolve, STEP_SETTLE_MS));
     if (id !== stepping.current) return null;
     busy.current = false;
-    setLanding(null);
     const view = viewportRef.current;
     const mpp = view ? metersPerPixel(view) : NaN;
     fitted.current = view ? { center: viewportCenter(view), mpp } : null;
+    seenMoves.current = current.appMoves();
+    // D is drawn for the screen as it zooms (its roads and colours change with it); A, B and C for their fit.
+    if (next.level === 'dong') setLanding(null);
+    // Fitted: zoom in as close as wanted, out only back to here.
+    if (Number.isFinite(mpp)) holdFloor(mpp, mpp);
     return mpp;
-  }, [fitBox, setStage]);
+  }, [fitBox, setStage, holdFloor]);
 
   const toNation = useCallback(() => {
     void step({ level: 'nation' }, NATION_BBOX);
@@ -168,14 +198,40 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
     if (mpp && now === next) setStage({ ...next, floorMpp: mpp });
   }, [setStage, step]);
 
+  /**
+   * Straight to D for the 읍면동 under `at`, from any step (a tapped sticker
+   * or ping pin on B or C, 2026-12-11); resolves true once it has landed.
+   */
+  const diveTo = useCallback(async (at: LonLat): Promise<boolean> => {
+    const ask = ++lookup.current;
+    const sgg = await areaService().sggAt(at);
+    const dong = sgg ? await areaService().dongAt(sgg.code, at) : null;
+    if (!sgg || !dong || ask !== lookup.current) return false;
+    focusArea.current = dong;
+    const bbox = fitBboxOf(dong);
+    const next: MapStage = { level: 'dong', code: dong.code, name: dong.name, bbox, floorMpp: null,
+      sgg: { code: sgg.code, name: sgg.name, bbox: fitBboxOf(sgg) } };
+    // Glides in close on the place (not the whole 읍면동), but may still zoom out to the 읍면동's fit.
+    const box = fitBox();
+    const fit = fitMpp(bbox, box);
+    const mpp = await step(next, closeBbox(at, box, Math.min(CLOSE_MPP, fit)));
+    const now = stageRef.current as MapStage;
+    if (!mpp || now !== next) return false;
+    const floorMpp = Math.max(fit, mpp);
+    setStage({ ...next, floorMpp });
+    holdFloor(floorMpp, mpp);
+    return true;
+  }, [setStage, step, fitBox, holdFloor]);
+
   /** Back from D to its 시군구, fitted again. */
   const outToSgg = useCallback(async () => {
     const was = stageRef.current;
     if (was.level !== 'dong') return;
     const ask = ++lookup.current;
-    const sgg = await areaService().sggAt(bboxCenter(was.sgg.bbox));
+    // By its code: the middle of its box may be another 시군구's (종로구 is an L).
+    const sgg = await areaOf({ level: 'sgg', code: was.sgg.code });
     if (ask !== lookup.current) return;
-    focusArea.current = sgg?.code === was.sgg.code ? sgg : null;
+    focusArea.current = sgg;
     const next: MapStage = { level: 'sgg', code: was.sgg.code, name: was.sgg.name, bbox: was.sgg.bbox, floorMpp: null };
     const mpp = await step(next, was.sgg.bbox);
     const now = stageRef.current as MapStage;
@@ -192,7 +248,10 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
     focusArea.current = sido;
     setStage(next);
     setAreaStage(areaStageOf(next));
-  }, [setStage]);
+    setLanding(fitViewport(next.bbox, fitBox()));
+    const view = viewportRef.current;
+    if (view) holdFloor(Math.max(fitMpp(next.bbox, fitBox()), metersPerPixel(view)), metersPerPixel(view));
+  }, [setStage, fitBox, holdFloor]);
 
   /** C without moving (the app took the map to a place, or it was panned on to the next 시군구). */
   const holdSgg = useCallback(async (at: LonLat, mpp: number) => {
@@ -208,87 +267,40 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
     const next: MapStage = { level: 'sgg', code: sgg.code, name: sgg.name, bbox, floorMpp: floor };
     setStage(next);
     setAreaStage({ level: 'sgg', code: sgg.code });
+    setLanding(fitViewport(bbox, fitBox()));
     latest.current.map?.setStageLock(stageLockOf(next));
-  }, [fitBox, setStage]);
+    holdFloor(floor, mpp);
+  }, [fitBox, setStage, holdFloor]);
 
   // The map at rest after the user (or the app, outside a step) moved it.
-  const restMpp = useRef<number | null>(null);
   useEffect(() => {
     if (!viewport || !active || busy.current || !map) return;
-    const action = settleAction(stageRef.current, viewport, fitted.current);
+    const moves = map.appMoves();
+    const by = moves === seenMoves.current ? 'user' : 'app';
+    seenMoves.current = moves;
+    const action = settleAction(stageRef.current, viewport, fitted.current, by, floor.current);
     const mpp = metersPerPixel(viewport);
-    const before = restMpp.current;
-    restMpp.current = mpp;
-    // Zooming out of C only ever leads back to its own 시도: a zoom-out that
-    // rests over another 시군구 doesn't take the map there on the way.
-    if (action.kind === 'refocusSgg' && before && mpp > before * 1.02) return;
+    if (action.kind === 'refit') {
+      // Back out at the fit but dragged off it: glide back into place, the same step.
+      const now = stageRef.current;
+      const bbox = now.level === 'nation' ? NATION_BBOX : now.bbox;
+      if (bbox) void step(now, bbox);
+      return;
+    }
     if (action.kind === 'toSido') {
       const now = stageRef.current;
       void toSido(action.at, now.level === 'sgg' ? now.code ?? undefined : undefined);
     }
-    else if (action.kind === 'refocusSido') void holdSido(action.at);
-    else if (action.kind === 'toSgg' || action.kind === 'refocusSgg') void holdSgg(action.at, mpp);
+    // Where the app moved to, not the screen's middle: a card glides its place below it.
+    else if (action.kind === 'refocusSido') void holdSido(map.appTarget() ?? action.at);
+    else if (action.kind === 'toSgg' || action.kind === 'refocusSgg') void holdSgg(map.appTarget() ?? action.at, mpp);
     else if (action.kind === 'outToSgg') void outToSgg();
-  }, [viewport, active, map, toSido, holdSido, holdSgg, outToSgg]);
+  }, [viewport, active, map, step, toSido, holdSido, holdSgg, outToSgg]);
 
-  // Pinches, wheels and taps on the map: steps on A, B and C (D zooms itself, and goes out past its floor).
+  // Taps on the map step (pinches and wheels only zoom the step itself).
   useEffect(() => {
     const el = mapEl.current;
     if (!el || !active || !map) return;
-    const onStep = (direction: 'in' | 'out', clientX: number, clientY: number) => {
-      if (busy.current) return;
-      const now = stageRef.current;
-      if (now.level === 'dong') return;
-      const to = zoomStep(now, direction);
-      if (to === 'toNation') return toNation();
-      // Out of C: its own 시도, wherever the fingers were.
-      if (to === 'toSido' && now.level === 'sgg') {
-        return void (now.bbox && toSido(bboxCenter(now.bbox), now.code ?? undefined));
-      }
-      const at = map.lonLatAt(clientX, clientY);
-      if (!at) return;
-      if (to === 'toSido') void toSido(at);
-      else if (to === 'toSgg') void toSgg(at);
-      else if (to === 'toDong') void toDong(at);
-    };
-
-    let pinch: { distance: number; x: number; y: number; done: boolean } | null = null;
-    const spread = (touches: TouchList) =>
-      Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
-    const touchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 2) return void (pinch = null);
-      pinch = {
-        distance: spread(e.touches), done: false,
-        x: (e.touches[0].clientX + e.touches[1].clientX) / 2,
-        y: (e.touches[0].clientY + e.touches[1].clientY) / 2,
-      };
-    };
-    const touchMove = (e: TouchEvent) => {
-      if (!pinch || pinch.done || e.touches.length !== 2) return;
-      const ratio = spread(e.touches) / Math.max(pinch.distance, 1);
-      if (ratio > PINCH_STEP || ratio < 1 / PINCH_STEP) {
-        pinch.done = true;
-        onStep(ratio > 1 ? 'in' : 'out', pinch.x, pinch.y);
-      }
-    };
-    const touchEnd = (e: TouchEvent) => {
-      if (e.touches.length < 2) pinch = null;
-    };
-
-    let wheel = 0;
-    let restUntil = 0;
-    const onWheel = (e: WheelEvent) => {
-      if (stageRef.current.level === 'dong') return;
-      const now = performance.now();
-      if (now < restUntil) return;
-      wheel += e.deltaY;
-      if (Math.abs(wheel) < WHEEL_STEP) return;
-      const direction = wheel < 0 ? 'in' : 'out';
-      wheel = 0;
-      restUntil = now + WHEEL_REST_MS;
-      onStep(direction, e.clientX, e.clientY);
-    };
-
     let tap: { x: number; y: number; at: number; taps: boolean } | null = null;
     const down = (e: PointerEvent) => {
       const target = e.target as Element | null;
@@ -296,7 +308,7 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
       tap = e.isPrimary && el.contains(target) && !target?.closest('button, a, input, textarea, .map-marker')
         ? { x: e.clientX, y: e.clientY, at: performance.now(), taps: latest.current.taps } : null;
     };
-    const up = (e: PointerEvent) => {
+    const up = async (e: PointerEvent) => {
       const t = tap;
       tap = null;
       if (!t || !e.isPrimary || busy.current) return;
@@ -307,8 +319,12 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
       if (now.level === 'nation') return void toSido(at);
       // B, C and D show only their own land: a tap on the blank space around
       // it is a step back, one on the land a step in (B, C) or nothing (D).
-      const area = focusArea.current;
-      const onLand = !area || (area.code === now.code && areaContains(area, at));
+      // The step's own land, by its code (looked up afresh if the one kept is another's).
+      const kept = focusArea.current;
+      const area = kept && kept.code === now.code ? kept : await areaOf(now);
+      if (area && stageRef.current === now) focusArea.current = area;
+      if (stageRef.current !== now) return;
+      const onLand = !!area && areaContains(area, at);
       if (now.level === 'sido') return void (onLand ? toSgg(at) : toNation());
       // As it was when the finger went down: the tap that closes a card doesn't also step.
       if (!t.taps) return;
@@ -318,33 +334,37 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
       } else if (!onLand) void outToSgg();
     };
 
-    el.addEventListener('touchstart', touchStart, { capture: true, passive: true });
-    el.addEventListener('touchmove', touchMove, { capture: true, passive: true });
-    el.addEventListener('touchend', touchEnd, { capture: true, passive: true });
-    el.addEventListener('touchcancel', touchEnd, { capture: true, passive: true });
-    el.addEventListener('wheel', onWheel, { capture: true, passive: true });
     el.addEventListener('pointerdown', down, true);
     el.addEventListener('pointerup', up, true);
     return () => {
-      el.removeEventListener('touchstart', touchStart, true);
-      el.removeEventListener('touchmove', touchMove, true);
-      el.removeEventListener('touchend', touchEnd, true);
-      el.removeEventListener('touchcancel', touchEnd, true);
-      el.removeEventListener('wheel', onWheel, true);
       el.removeEventListener('pointerdown', down, true);
       el.removeEventListener('pointerup', up, true);
     };
   }, [mapEl, active, map, toNation, toSido, toSgg, toDong, outToSgg]);
 
-  return { stage, areaStage, areaViewport: landing, title: stageTitle(stage) };
+  return { stage, areaStage, areaViewport: landing, title: stageTitle(stage), diveTo };
+}
+
+/** A step's own area (the land it shows), by its code; null if it can't be loaded. */
+async function areaOf(stage: { level: string; code?: string | null; sgg?: { code: string } }): Promise<AdminArea | null> {
+  const code = stage.code;
+  if (!code) return null;
+  const service = areaService();
+  const sidoList = await service.sidoList();
+  if (stage.level === 'sido') return sidoList.find((a) => a.code === code) ?? null;
+  if (stage.level === 'sgg') {
+    const sido = sidoList.find((a) => code.startsWith(a.code));
+    return sido ? (await service.sggList(sido.code)).find((a) => a.code === code) ?? null : null;
+  }
+  if (stage.level === 'dong' && stage.sgg) return (await service.dongList(stage.sgg.code)).find((a) => a.code === code) ?? null;
+  return null;
 }
 
 /**
- * What each step holds back: A, B and C are fixed fits (no dragging, and a
- * pinch or wheel steps instead of zooming, 2026-12-09); only D moves freely.
+ * What each step holds back: nothing by hand (2026-12-10) — every step
+ * zooms and drags, though never out past its fit (`holdZoomOut`).
  * A pin's card on A or B zooms in to the pin; C is close enough already.
  */
 function stageLockOf(stage: MapStage): StageLock {
-  const fixed = stage.level !== 'dong';
-  return { pan: fixed, zoom: fixed, place: stage.level === 'nation' || stage.level === 'sido' };
+  return { pan: false, zoom: false, place: stage.level === 'nation' || stage.level === 'sido' };
 }

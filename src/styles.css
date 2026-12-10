@@ -176,23 +176,20 @@
      Nearly opaque — a river through a 동 still shows faintly. */
   /* 2026-11-11: the banana-milk palette itself (white #ffffff, cream
      #fff7d8, banana #fce89d, yellow #ffd85f, orange #fea200), lightened for a
-     map ground: cream for most 동, then banana and a light apricot; the
+     map ground: cream for most 동, then banana, a riper banana and yolk; the
      water is banana milk (--map-sea). Themes and dark keep tones made from
      their own accent. */
   --map-pastel-0: #fff8e6;
   --map-pastel-1: #fdefbf;
-  --map-pastel-2: #ffe6c4;
+  --map-pastel-2: #fbdc85;
+  --map-pastel-3: #f6c453;
   --map-tone-0: color-mix(in srgb, var(--map-pastel-0) 90%, transparent);
   --map-tone-1: color-mix(in srgb, var(--map-pastel-1) 90%, transparent);
+  /* Two steps deeper than the pastel, in its own hue (each theme picks them):
+     with the base and the pastel, the main map's A, B and C shade their
+     pieces by my pings (heatLevels: none, bottom half, middle, top tenth). */
   --map-tone-2: color-mix(in srgb, var(--map-pastel-2) 90%, transparent);
-  /* The main map's 전국 and 시도 steps: each piece shaded by how many of my
-     pings are in it against the most pinged (heatLevel: thirds), toward the
-     theme's map ground. A piece with no pings keeps its usual tone (heat-0
-     only fills the index). Nearly opaque, as the tones are. */
-  --map-heat-0: color-mix(in srgb, var(--map-land) 92%, transparent);
-  --map-heat-1: color-mix(in srgb, color-mix(in srgb, var(--map-ground) 22%, var(--surface)) 92%, transparent);
-  --map-heat-2: color-mix(in srgb, color-mix(in srgb, var(--map-ground) 45%, var(--surface)) 92%, transparent);
-  --map-heat-3: color-mix(in srgb, color-mix(in srgb, var(--map-ground) 75%, var(--surface)) 92%, transparent);
+  --map-tone-3: color-mix(in srgb, var(--map-pastel-3) 92%, transparent);
   /* Where there is no land on the main map: the sea, plain white. */
   --map-open-sea: var(--surface);
   /* The soft shadow under the 동: the ink, kept faint (SHADOW.opacity). */
@@ -253,7 +250,8 @@
        turned muddy (butter → brown), so only a trace of them. */
     --map-pastel-0: color-mix(in srgb, var(--accent) 5%, var(--surface));
     --map-pastel-1: color-mix(in srgb, var(--accent) 8%, var(--surface));
-    --map-pastel-2: color-mix(in srgb, var(--accent-strong) 7%, var(--surface));
+    --map-pastel-2: color-mix(in srgb, var(--accent) 20%, var(--surface));
+    --map-pastel-3: color-mix(in srgb, var(--accent) 38%, var(--surface));
     /* Logo, dark version: white pin, blue route (navy tile when shown). */
     --logo-tile: var(--logo-dark-tile);
     --logo-pin: var(--logo-dark-pin);
@@ -292,7 +290,8 @@
     --jar-rim-accent: #b8871c;
     --map-pastel-0: color-mix(in srgb, var(--accent) 5%, var(--surface));
   --map-pastel-1: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  --map-pastel-2: color-mix(in srgb, var(--accent-strong) 7%, var(--surface));
+  --map-pastel-2: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  --map-pastel-3: color-mix(in srgb, var(--accent) 38%, var(--surface));
   --logo-tile: var(--logo-dark-tile);
   --logo-pin: var(--logo-dark-pin);
   --logo-ink: var(--logo-dark-ink);
@@ -449,7 +448,8 @@
   --mini-ground: var(--map-land);
   --map-pastel-0: color-mix(in srgb, var(--accent) 5%, var(--surface));
   --map-pastel-1: color-mix(in srgb, var(--pin-7) 16%, var(--surface));
-  --map-pastel-2: color-mix(in srgb, var(--pin-6) 14%, var(--surface));
+  --map-pastel-2: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  --map-pastel-3: color-mix(in srgb, var(--accent) 40%, var(--surface));
 }
 
 :root[data-theme='mint'],
@@ -549,7 +549,8 @@
   --map-sea: #8ec5b0;
   --map-pastel-0: #f6f9ec;
   --map-pastel-1: #e7f1d0;
-  --map-pastel-2: #e2f0dc;
+  --map-pastel-2: #cfe3a6;
+  --map-pastel-3: #a9cb72;
   --mini-ground: #d4e4b0;
   /* A nested `.theme-scope` (a group's MY COVER) can't lean on the base
      :root's `--mini-land`/`--mini-side` — those inherit their
@@ -596,7 +597,8 @@
   --map-sea: #86c9b8;
   --map-pastel-0: #fbf5ef;
   --map-pastel-1: #f2e4d8;
-  --map-pastel-2: #f6eadc;
+  --map-pastel-2: #e2c5ab;
+  --map-pastel-3: #c99a76;
   --mini-ground: #e2c9b3;
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
@@ -638,7 +640,8 @@
   --map-sea: #9fd6c0;
   --map-pastel-0: #fff6f8;
   --map-pastel-1: #fde4eb;
-  --map-pastel-2: #ffeef0;
+  --map-pastel-2: #f9c3d1;
+  --map-pastel-3: #f29bb1;
   --mini-ground: #f9c4d0;
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
@@ -678,7 +681,8 @@
   --map-sea: #ffc62d;
   --map-pastel-0: #fff8e6;
   --map-pastel-1: #fdefbf;
-  --map-pastel-2: #ffe6c4;
+  --map-pastel-2: #fbdc85;
+  --map-pastel-3: #f6c453;
   --mini-ground: var(--map-land);
   /* --map-land's own formula, inlined: styles.test.ts keeps that token
      theme-free, and the base :root's is already substituted elsewhere, so a
@@ -1027,9 +1031,12 @@ button:disabled {
   min-height: 52px;
   /* A full pill (2026-10-21): the ends round right off, so a little more room inside them. */
   padding: 4px 8px 4px 20px;
-  background: var(--card-face);
+  /* A clear bar (2026-12-09, the map shows through) with a hard theme-coloured line
+     along its bottom, like the two-tone buttons' rim but lighter: no blur,
+     half of it tucked up over the bar's bottom edge. */
+  background: transparent;
   border-radius: 999px;
-  box-shadow: var(--shadow);
+  box-shadow: inset 0 -2px 0 var(--accent), 0 2px 0 var(--accent);
 }
 
 .search--open .search__bar {
@@ -4148,6 +4155,8 @@ button:disabled {
   margin-top: 20px; /* twice NAME_DROP_PX: the marker centres the box with its margin */
   /* Faint: the area is already its colour, the name only says which. */
   color: color-mix(in srgb, var(--muted) 75%, var(--surface));
+  /* See-through a little more (2026-12-10): the land's shade shows through. */
+  opacity: 0.6;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -4156,6 +4165,91 @@ button:disabled {
 .map-stage-mark--ping {
   font-size: 12px;
   font-weight: 700;
+}
+
+.map-stage-mark--sort {
+  position: relative;
+}
+
+/* A sticker's tap target: the sticker and a little round it, at least 44px. */
+.map-stage-mark--sort .map-stage-mark__tap {
+  left: 50%;
+  top: 50%;
+  width: max(44px, 100%);
+  height: max(44px, 100%);
+  transform: translate(-50%, -50%);
+}
+
+.map-stage-mark--sort img {
+  /* SORT_PX: one sticker per kind of place pinged in the area, at the step's
+     fit; zoomed in, it grows with the land (--stage-grow, set by the map). */
+  display: block;
+  width: calc(22px * var(--stage-grow, 1));
+  height: calc(22px * var(--stage-grow, 1));
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 25%, transparent));
+}
+
+/* C and D: a 0×0 box on the place (the map owns the marker's transform, so
+   its centre is the place); the pin stands on it, its name hangs under it. */
+.map-stage-mark--spot {
+  position: relative;
+  display: block;
+  width: 0;
+  height: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.map-stage-mark--spot .map-stage-mark__pin {
+  position: absolute;
+  left: -12px;
+  bottom: 0;
+  width: 24px;
+  height: 24px;
+  /* Over the deepest shade (the accent's own hue): the theme's darker icon
+     colour with a white rim, so it reads on any tone. */
+  color: var(--icon);
+  filter:
+    drop-shadow(0 0 1px var(--surface))
+    drop-shadow(0 0 1px var(--surface))
+    drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 30%, transparent));
+}
+
+.map-stage-mark--spot > span {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  transform: translateX(-50%);
+}
+
+/* The tap target: pin and name, at least 44px tall. */
+.map-stage-mark__tap {
+  position: absolute;
+  left: -30px;
+  top: -30px;
+  width: 60px;
+  height: 50px;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.map-stage-mark__pin {
+  width: 24px;
+  height: 24px;
+  /* The marker centres the pin (the map owns the marker's transform): lift
+     the pin itself half its height so its tip sits on the place. */
+  transform: translateY(-12px);
+  /* Over the deepest shade (the accent's own hue): the theme's darker icon
+     colour with a white rim, so it reads on any tone. */
+  color: var(--icon);
+  filter:
+    drop-shadow(0 0 1px var(--surface))
+    drop-shadow(0 0 1px var(--surface))
+    drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 30%, transparent));
 }
 
 .map-stage-mark__pin {
@@ -4171,14 +4265,14 @@ button:disabled {
    the rail on the right; not a button. */
 .map-stage-title {
   position: absolute;
-  top: calc(var(--safe-top) + 74px);
+  top: calc(var(--safe-top) + 88px);
   left: 72px;
   right: 72px;
   z-index: 13;
   margin: 0;
   color: var(--text);
   --icon-ink: var(--icon);
-  font-size: 30px;
+  font-size: 34px;
   font-weight: 800;
   letter-spacing: 0.03em;
   line-height: 1.15;
@@ -4190,6 +4284,10 @@ button:disabled {
     0 0 6px var(--surface),
     0 0 2px var(--surface);
   animation: settle 0.3s var(--settle-ease) both;
+}
+
+.map-stage-title.is-quiet {
+  animation: none;
 }
 
 .route-title__name {

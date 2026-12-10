@@ -1,4 +1,4 @@
-import { pinPlaceLook, poiAppearance } from '../domain/poiAppearance';
+import { pinPlaceLook, poiAppearance, poiStickerUrl } from '../domain/poiAppearance';
 import type { AreaLabel, AreaShapes } from '../domain/adminAreas';
 import type { MapViewport } from '../domain/districtMap';
 import type { PlaceRef } from '../types/course';
@@ -36,7 +36,12 @@ export interface CourseMap {
   /** Public places visible at neighborhood scale, below saved pins. */
   setNearbyPlaces(places: PlaceRef[]): void;
   /** 전국 and 시도 steps: area names and my latest pings over them (not tappable); [] clears them. */
-  setStageMarks(marks: StageMark[]): void;
+  /** `onSpot`: a C or D ping pin was tapped. */
+  /**
+   * `sizedAtMpp`: the meters per pixel the marks were laid out at — B's kind
+   * stickers grow and shrink with the map from there (`--stage-grow`).
+   */
+  setStageMarks(marks: StageMark[], onSpot?: (mark: StageMark) => void, sizedAtMpp?: number): void;
   /** We Now: a group's pings (dots, each member's latest as their face); [] clears them. Not tappable. */
   setGroupPings(marks: GroupPingMark[]): void;
   /** A faint dashed line (e.g. "이 카테고리 잇기"); not a saved course. */
@@ -67,10 +72,20 @@ export interface CourseMap {
    * is — or `dropPx` below the middle (a card standing over it needs the room).
    */
   centerOn(center: [number, number], dropPx?: number): void;
+  /**
+   * After `centerOn` with a drop (a card over the place), the user's zooming
+   * stays on the place; this ends that once the card is closed.
+   */
+  releaseAnchor(): void;
   /** Turns one-finger / mouse dragging of the map on or off (off while a route is drawn over pins). */
   setPanEnabled(enabled: boolean): void;
   /** Turns the user's own zooming (pinch, wheel, double tap) on or off; moves the app makes still zoom. */
   setZoomEnabled(enabled: boolean): void;
+  /**
+   * Holds the user's zooming out to at most `outBy` times farther out than
+   * the map is now (1: not at all); null lets go. The app's own moves let go of it.
+   */
+  holdZoomOut(outBy: number | null): void;
   /** The place under a point on the page (client pixels); null off the map. */
   lonLatAt(clientX: number, clientY: number): [number, number] | null;
   getCenter(): [number, number];
@@ -160,11 +175,39 @@ export function createMarkerElement(label: string, variant: 'stop', onClick?: ()
   return el;
 }
 
-/** An area's name or one of my pings on the 전국 / 시도 steps; taps go through to the map. */
-export function createStageMarkElement(mark: StageMark): HTMLElement {
+/** A mark on the map's steps (domain/stageMarks.ts); spots and B's stickers take taps, the rest go through to the map. */
+export function createStageMarkElement(mark: StageMark, onSpot?: (mark: StageMark) => void): HTMLElement {
   const el = document.createElement('div');
   el.className = `map-stage-mark map-stage-mark--${mark.kind}`;
-  if (mark.kind === 'ping') el.insertAdjacentHTML('beforeend', pinGlyphSvg('pin', 'map-stage-mark__pin'));
+  const tapTarget = () => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'map-stage-mark__tap';
+    button.setAttribute('aria-label', mark.ping?.name ?? mark.label);
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      onSpot?.(mark);
+    });
+    return button;
+  };
+  if (mark.kind === 'sort') {
+    const sticker = poiStickerUrl(mark.placeKind);
+    if (sticker) {
+      const image = document.createElement('img');
+      image.alt = '';
+      image.draggable = false;
+      image.decoding = 'async';
+      image.src = sticker;
+      el.append(image);
+    }
+    if (mark.ping) el.append(tapTarget());
+    return el;
+  }
+  if (mark.kind !== 'name') el.insertAdjacentHTML('beforeend', pinGlyphSvg('pin', 'map-stage-mark__pin'));
+  if (mark.kind === 'spot') {
+    // A 0×0 box on the place: the pin stands on it, its name hangs under it.
+    el.append(tapTarget());
+  }
   const label = document.createElement('span');
   label.textContent = mark.label;
   el.append(label);

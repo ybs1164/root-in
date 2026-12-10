@@ -171,7 +171,7 @@ export class StaticAdminAreaService implements AdminAreaService {
       });
 
       if (stage?.level === 'nation') {
-        return { focus: { code: 'KR', name: '전국' }, alsoFocus: [], parts: sido, others: [], heat: stage.heat, alone: true };
+        return { focus: { code: 'KR', name: '전국' }, alsoFocus: [], parts: sido, others: [], heat: stage.heat, alone: true, seams: true };
       }
 
       // D: one 읍면동, the finest the map splits, alone.
@@ -185,7 +185,7 @@ export class StaticAdminAreaService implements AdminAreaService {
         if (focus) {
           const list = await this.load(`sgg/${focus.code}.json`, signal);
           if (signal?.aborted) return null;
-          return { ...mapOf([focus], list?.length ? list : [focus], near(sido)), heat: stage.heat, alone: true };
+          return { ...mapOf([focus], list?.length ? list : [focus], near(sido)), heat: stage.heat, alone: true, seams: true };
         }
       }
       if (!stage && focusLevel(viewport) === 'sido') {
@@ -213,7 +213,7 @@ export class StaticAdminAreaService implements AdminAreaService {
       const lists = await Promise.all(sggFoci.map((f) => this.load(`dong/${f.code}.json`, signal)));
       if (signal?.aborted) return null;
       const sggMap = mapOf(sggFoci, lists.flatMap((list, i) => list?.length ? list : [sggFoci[i]]), sggNear);
-      return named.length ? { ...sggMap, alone: true } : sggMap;
+      return named.length ? { ...sggMap, heat: stage?.level === 'sgg' ? stage.heat : undefined, alone: true, seams: true } : sggMap;
     } catch (error) {
       if (import.meta.env.DEV && !signal?.aborted) console.warn('Admin areas loading failed', error);
       return null;

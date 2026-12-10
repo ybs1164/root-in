@@ -49,6 +49,17 @@ const TIER_WIDTHS: Record<RoadTier, TierWidth> = {
   5: { meters: 4, minPx: 1, maxPx: 6, hideAboveMpp: 2.5 },
 };
 
+/**
+ * The main map's D (2026-12-10): one width per tier at every zoom, so a road
+ * keeps its thickness as the 읍면동 is zoomed in and out.
+ */
+const STEADY_WIDTHS: Record<RoadTier, number> = { 1: 5, 2: 5, 3: 4, 4: 3, 5: 1.5 };
+
+/** A tier's width in CSS pixels when it shouldn't change with the zoom (0 where the tier is hidden). */
+export function steadyRoadWidthPx(tier: RoadTier, mpp: number): number {
+  return roadTierVisible(tier, mpp) ? STEADY_WIDTHS[tier] : 0;
+}
+
 /** Whether a tier is drawn at this scale (meters per CSS pixel). */
 export function roadTierVisible(tier: RoadTier, mpp: number): boolean {
   return mpp <= TIER_WIDTHS[tier].hideAboveMpp;

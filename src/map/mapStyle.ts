@@ -1,5 +1,4 @@
-import { PART_TONES, type AreaShapes } from '../domain/adminAreas';
-import { HEAT_LEVELS } from '../domain/mapStage';
+import { PART_TONES, SEAM_PX, type AreaShapes } from '../domain/adminAreas';
 import type { PolygonRings } from '../domain/baseMap';
 
 /**
@@ -11,7 +10,7 @@ import type { PolygonRings } from '../domain/baseMap';
  * Kept apart from the MapLibre class so the stack and its data can be tested
  * without a WebGL canvas.
  */
-export type MapLayerId = 'area-cover' | 'base-land' | 'area-shadow' | 'area-parts' | 'base-parks' | 'base-roads' | 'area-mask';
+export type MapLayerId = 'area-cover' | 'base-land' | 'area-shadow' | 'area-parts' | 'area-seams' | 'base-parks' | 'base-roads' | 'area-mask';
 
 export interface MapLayerSpec {
   id: MapLayerId;
@@ -25,9 +24,11 @@ export interface MapLayerSpec {
   tones?: string[];
 }
 
-/** The shades of A and B's pieces by my pings (none → most), tones `PART_TONES` and up. */
-export const HEAT_TOKENS = Array.from({ length: HEAT_LEVELS }, (_, t) => `--map-heat-${t}`);
-export const TONE_TOKENS = [...Array.from({ length: PART_TONES }, (_, t) => `--map-tone-${t}`), ...HEAT_TOKENS];
+/**
+ * The pieces' tones, lightest first: the 7:2:1 tones use the first
+ * `PART_TONES`; the main map's A, B and C shade by my pings across all four.
+ */
+export const TONE_TOKENS = Array.from({ length: PART_TONES + 1 }, (_, t) => `--map-tone-${t}`);
 
 export const MAP_LAYERS: MapLayerSpec[] = [
   // Land everywhere, but only while there is no base map (none loaded yet, or
@@ -39,6 +40,10 @@ export const MAP_LAYERS: MapLayerSpec[] = [
   { id: 'area-shadow', source: 'area-drop', type: 'fill', token: '--map-drop', fallback: '#262d48' },
   // Translucent, so a river running through a 동 still shows as water.
   { id: 'area-parts', source: 'area-parts', type: 'fill', token: '--map-tint', fallback: 'rgba(108, 144, 216, 0.12)', tones: TONE_TOKENS },
+  // A, B and C (AreaShapes.seams): the lines between the touching parts, in
+  // the land colour and the same width at any zoom (a gap cut into the
+  // shapes would widen as the step is zoomed). Elsewhere width 0.
+  { id: 'area-seams', source: 'area-parts', type: 'line', token: '--map-land', fallback: '#e7ecf3' },
   { id: 'base-parks', source: 'base-parks', type: 'fill', token: '--map-park', fallback: '#b9d4c0' },
   { id: 'base-roads', source: 'base-roads', type: 'line', token: '--map-road', fallback: '#f6f7fb' },
   // The main map's steps show only their own land: the page colour over the rest (AreaShapes.mask).
@@ -56,8 +61,8 @@ const WORLD: GeoJSON.Polygon = {
   coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]],
 };
 
-const polygons = (list: PolygonRings[], tones?: number[]): GeoJSON.Feature[] =>
-  list.map((rings, i) => ({ type: 'Feature', properties: { tone: tones?.[i] ?? 0 }, geometry: { type: 'Polygon', coordinates: rings } }));
+const polygons = (list: PolygonRings[], tones?: number[], width = 0): GeoJSON.Feature[] =>
+  list.map((rings, i) => ({ type: 'Feature', properties: { tone: tones?.[i] ?? 0, width }, geometry: { type: 'Polygon', coordinates: rings } }));
 const collection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features });
 
 /** What a source draws for these shapes. */
@@ -80,7 +85,7 @@ export function mapSourceData(source: string, areas: AreaShapes | null): GeoJSON
     case 'area-mask':
       return collection(polygons(areas?.mask ?? []));
     case 'area-parts':
-      return collection(polygons(areas?.parts ?? [], areas?.partTones));
+      return collection(polygons(areas?.parts ?? [], areas?.partTones, areas?.seams ? SEAM_PX : 0));
     default:
       return collection([]);
   }

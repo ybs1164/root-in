@@ -23,7 +23,7 @@ import SearchBar from './components/SearchBar';
 import ProfileSheet, { ProfileAvatar } from './components/ProfileSheet';
 import { calendarAgain, pageSwipes, PAGE_TITLES, showsPage, tabForIncoming, type AppTab } from './domain/appTabs';
 import { COURSE_LIMITS } from './domain/course';
-import type { MapViewport } from './domain/districtMap';
+import { metersPerPixel, type MapViewport } from './domain/districtMap';
 import { filterPinsByCategories, isUncategorized, kindCategoryId, pinStyle, UNCATEGORIZED } from './domain/pin';
 import { placePhotos } from './domain/visitedPlaces';
 import { placeKindService } from './services/placeKindService';
@@ -83,6 +83,7 @@ import { createMapStack } from './map/createCourseMap';
 import { withStageLock, type StagedCourseMap } from './map/stagedCourseMap';
 import { useMapStage } from './hooks/useMapStage';
 import { useStageMarks } from './hooks/useStageMarks';
+import type { StageMark } from './domain/stageMarks';
 import { NEARBY_PLACES_SHOWN } from './domain/mapStage';
 import { pointPlace, type PlaceSearchService } from './services/placeSearch/placeSearchService';
 import { withRecentCategory } from './services/settingsRepository';
@@ -745,20 +746,28 @@ export default function App() {
     };
   }, [viewport, mapPadding]);
   // 전국 → 시도 → 시군구: the main map's steps (A and B are tapped and pinched through; C zooms freely).
+  // The area name last shown on the map screen, and the one that came in with the screen (no drop).
+  const titleShown = useRef<string | null>(null);
+  const quietTitle = useRef<string | null>(null);
   const mapStage = useMapStage({
     map: stagedMap, viewport, mapEl, padding: mapPadding, active: tab === 'pins' && !groupOpen,
     taps: onPinHome && railMode === 'menu' && !searchOpen && !activePinId && !preview,
   });
   // A and B: no free zoom, no nearby places, no long press.
   const stepped = mapStage.stage.level === 'nation' || mapStage.stage.level === 'sido';
-  // A and B: each piece shaded by my pings in it, with its name and newest pings on it.
-  const stageMarks = useStageMarks(mapStage.stage, storedPings, viewport);
+  // A, B and C: each piece shaded by my pings in it; names (and on A and B newest pings) on it.
+  // (Placed for the step's fit, like its areas: zooming doesn't reshuffle them.)
+  const tapSpot = useRef<(mark: StageMark) => void | Promise<void>>(() => {});
+  const stageMarks = useStageMarks(mapStage.stage, storedPings, mapStage.areaViewport ?? viewport);
   const areaStage = useMemo(() => {
     const drawn = mapStage.areaStage;
     const shown = mapStage.stage;
     // Only for the pieces the shades were counted for (a step's glide draws the old ones a moment longer).
-    const same = drawn.level === shown.level && (drawn.level !== 'sido' || (shown.level === 'sido' && drawn.code === shown.code));
-    return (drawn.level === 'nation' || drawn.level === 'sido') && same && stageMarks.heat ? { ...drawn, heat: stageMarks.heat } : drawn;
+    const same = drawn.level === shown.level && (drawn.level === 'nation' ||
+      (drawn.level === 'sido' && shown.level === 'sido' && drawn.code === shown.code) ||
+      (drawn.level === 'sgg' && shown.level === 'sgg' && !!drawn.code && drawn.code === shown.code));
+    return (drawn.level === 'nation' || drawn.level === 'sido' || drawn.level === 'sgg') && same && stageMarks.heat
+      ? { ...drawn, heat: stageMarks.heat } : drawn;
   }, [mapStage.areaStage, mapStage.stage, stageMarks.heat]);
   const areaMap = useAreaMap(mapStage.areaViewport ?? viewport, areaView?.cover, areaStage);
   // On this device only: what the user saved and visited ranks same-kind places.
@@ -802,12 +811,14 @@ export default function App() {
     // Nor out at 전국 or a 시도: only my pins are drawn there (nor anywhere, while NEARBY_PLACES_SHOWN is off).
     mapRef.current?.setNearbyPlaces(groupOpen || stepped || !NEARBY_PLACES_SHOWN ? [] : unpinnedNearby);
   }, [unpinnedNearby, mapProvider, groupOpen, stepped]);
-  // A and B's names and pings; C's 읍면동 names, out of a route's way.
+  // A and B's names and pings; C's 읍면동 names and C and D's ping pins, out of a route's way.
   const stageMarksShown = tab === 'pins' && !groupOpen &&
-    (stepped || (mapStage.stage.level === 'sgg' && !routeMode));
+    (stepped || ((mapStage.stage.level === 'sgg' || mapStage.stage.level === 'dong') && !routeMode));
+  // B's stickers were laid out at the step's fit (areaViewport); they grow with the map from there.
+  const stageLaidMpp = mapStage.stage.level === 'sido' && mapStage.areaViewport ? metersPerPixel(mapStage.areaViewport) : undefined;
   useEffect(() => {
-    mapRef.current?.setStageMarks(stageMarksShown ? stageMarks.marks : []);
-  }, [stageMarks.marks, stageMarksShown, mapProvider]);
+    mapRef.current?.setStageMarks(stageMarksShown ? stageMarks.marks : [], (mark) => void tapSpot.current(mark), stageLaidMpp);
+  }, [stageMarks.marks, stageMarksShown, mapProvider, stageLaidMpp]);
   useEffect(() => {
     mapRef.current?.setAreaMap(areaMap);
   }, [areaMap, mapProvider]);
@@ -1038,6 +1049,27 @@ export default function App() {
 
   // Stable, so the card's outside-touch listener isn't re-attached every render.
   const closePinCard = useCallback(() => setActivePinId(null), []);
+
+  // A C or D ping pin tapped: its place's card — the pin's, if the place is
+  // one of my pins (the one it was pinged from, made from it, or the same
+  // place), else the new pin card, as a searched place opens.
+  tapSpot.current = async ({ ping }) => {
+    if (!ping || routeMode) return;
+    // B and C: into the ping's 읍면동 (D) first, then its card there.
+    const level = mapStage.stage.level;
+    if ((level === 'sido' || level === 'sgg') && !(await mapStage.diveTo(ping.center))) return;
+    const place: PlaceRef = { id: `ping:${ping.id}`, name: ping.name, center: ping.center, address: ping.address, kind: ping.kind };
+    const pin = pins.find((p) => p.id === ping.pinId) ?? pins.find((p) => p.place.id === `visit:${ping.id}`) ??
+      pins.find((p) => isSamePoi(p.place, place));
+    if (pin) openPin(pin.id);
+    else pickPlace(place);
+  };
+
+  // The card is closed: the map's zooming goes under the fingers again.
+  const cardOpen = !!preview || !!activePinId;
+  useEffect(() => {
+    if (!cardOpen) mapRef.current?.releaseAnchor();
+  }, [cardOpen]);
 
   const openPin = (id: string) => {
     const pin = pins.find((p) => p.id === id);
@@ -1375,12 +1407,21 @@ export default function App() {
   // The route being made, as it's drawn: the shapes and line styles picked so far.
   const builtLook = buildPins ? buildRouteLook(buildPins.map((p) => p.id), buildLook) : null;
 
+  // The area name drops in (settle) only when a zoom step changes it: arriving on
+  // the map screen (from another tab, a page, search…) shows it already in place.
+  const stageTitle = tab === 'pins' && !onPage && !searchOpen && !routeMode && !openGroup ? mapStage.title : null;
+  if (!stageTitle) titleShown.current = null;
+  else if (titleShown.current !== stageTitle) {
+    quietTitle.current = titleShown.current === null ? stageTitle : null;
+    titleShown.current = stageTitle;
+  }
+
   return (
     <div className={`app ${searchOpen ? 'app--searching' : ''} ${sheetTop ? 'app--sheet-top' : ''} ${onPage ? 'app--page' : ''} ${shownRoute && !editRoute && pinsAway !== 'no' ? 'app--pins-away' : ''} ${shownRoute && !editRoute && (!routeLanded || !pinsGone) ? 'app--route-arriving' : ''} ${editRoute ? 'app--route-editing' : ''} ${pageMoving ? 'app--page-moving' : ''} ${openGroup ? 'app--group' : ''}`}>
       <div ref={mapEl} className="map" aria-label="지도" />
 
-      {tab === 'pins' && !onPage && !searchOpen && !routeMode && !openGroup && mapStage.title && (
-        <h2 key={mapStage.title} className={`map-stage-title map-stage-title--${mapStage.stage.level}`} aria-live="polite">{mapStage.title}</h2>
+      {stageTitle && (
+        <h2 key={stageTitle} className={`map-stage-title map-stage-title--${mapStage.stage.level} ${quietTitle.current === stageTitle ? 'is-quiet' : ''}`} aria-live="polite">{stageTitle}</h2>
       )}
 
       <SearchBar

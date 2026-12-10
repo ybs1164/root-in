@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FLOOR_SLACK, NATION_BBOX, heatLevel, areaStageOf, fitBboxOf, fitMpp, fitViewport, settleAction, shortSggName, shortSidoName, stageTitle, zoomStep,
+  FLOOR_SLACK, NATION_BBOX, heatLevels, areaStageOf, fitBboxOf, fitMpp, fitViewport, settleAction, shortSggName, shortSidoName, stageTitle,
   type MapStage,
 } from './mapStage';
 import { metersPerPixel, type MapViewport } from './districtMap';
@@ -101,23 +101,35 @@ describe('settleAction', () => {
   });
 });
 
-describe('heatLevel', () => {
-  it('shades against the most pinged piece: none, then thirds of it', () => {
-    expect([0, 1, 3, 4, 6, 7, 9].map((n) => heatLevel(n, 9))).toEqual([0, 1, 1, 2, 2, 3, 3]);
-    expect(heatLevel(2, 2)).toBe(3);
-    expect(heatLevel(0, 0)).toBe(0);
+describe('heatLevels', () => {
+  const levels = (counts: number[]) => {
+    const heat = heatLevels(new Map(counts.map((n, i) => [String(i), n])));
+    return counts.map((_, i) => heat[String(i)]);
+  };
+  it('ranks the pinged pieces: bottom half light, top tenth deepest, the rest between', () => {
+    // Ten pinged pieces and one without.
+    expect(levels([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).toEqual([0, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3]);
+  });
+  it('gives the most pinged piece the deepest shade, alone or tied', () => {
+    expect(levels([0, 0, 4])).toEqual([0, 0, 3]);
+    expect(levels([5, 5, 1])).toEqual([3, 3, 1]);
+    expect(levels([0, 0])).toEqual([0, 0]);
   });
 });
 
-describe('zoomStep', () => {
-  it('steps between A, B, C and D', () => {
-    expect(zoomStep({ level: 'nation' }, 'in')).toBe('toSido');
-    expect(zoomStep({ level: 'nation' }, 'out')).toBeNull();
-    expect(zoomStep(sido, 'in')).toBe('toSgg');
-    expect(zoomStep(sido, 'out')).toBe('toNation');
-    const sgg: MapStage = { level: 'sgg', code: '11110', name: '종로구', bbox: sido.bbox, floorMpp: 1 };
-    expect(zoomStep(sgg, 'in')).toBe('toDong');
-    expect(zoomStep(sgg, 'out')).toBe('toSido');
+describe('settleAction by the user', () => {
+  it('keeps the step when zoomed or dragged, and glides back when dragged at the fit', () => {
+    const v = view([127, 37.5], 0.05);
+    const mpp = metersPerPixel(v);
+    const c: MapStage = { level: 'sgg', code: '1', name: '강남구', bbox: null, floorMpp: null };
+    // Zoomed in, anywhere: still C.
+    expect(settleAction(c, v, { center: [126.5, 37.5], mpp: mpp * 4 }, 'user', mpp * 4).kind).toBe('none');
+    // At the fit, where it was fitted: nothing to do.
+    expect(settleAction(c, v, { center: [127, 37.5], mpp }, 'user', mpp).kind).toBe('none');
+    // At the fit, dragged off it: back into place.
+    expect(settleAction(sido, v, { center: [126.9, 37.5], mpp }, 'user', mpp).kind).toBe('refit');
+    // C that doesn't know its 시군구 yet still takes it.
+    expect(settleAction({ ...c, code: null }, v, null, 'user', null).kind).toBe('refocusSgg');
   });
 });
 

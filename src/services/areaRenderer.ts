@@ -32,10 +32,25 @@ function drawWindow(viewport: MapViewport): MapViewport {
   return { bounds, widthPx };
 }
 
-/** The land on the main map's 전국 and 시도 steps: every area's own outline; null on the other screens. */
-function plainLand(map: AreaMap, stage: AreaStage | undefined): BaseShapes | null {
-  if (stage?.level !== 'nation' && stage?.level !== 'sido') return null;
-  return { land: [...map.parts, ...map.others].flatMap((area) => area.polygons) };
+/**
+ * The land on the main map's steps (A to D): the step's own smooth silhouette,
+ * as a TODAY island is one smooth shape (2026-12-10) — the source outlines and
+ * the base map's land, roads and parks showed every jag zoomed in.
+ */
+function stepLand(shapes: AreaShapes): BaseShapes {
+  return { land: shapes.partsOutline ?? shapes.parts };
+}
+
+const heatKeyOf = (map: AreaMap) => (map.heat ? JSON.stringify(map.heat) : '');
+
+/** `viewport` grown to take in all of the map's parts, at the same pixel scale. */
+function wholeView(viewport: MapViewport, map: AreaMap): MapViewport {
+  const b = viewport.bounds;
+  const bounds = map.parts.reduce((u, a) => ({
+    west: Math.min(u.west, a.bbox.west), east: Math.max(u.east, a.bbox.east),
+    south: Math.min(u.south, a.bbox.south), north: Math.max(u.north, a.bbox.north),
+  }), b);
+  return { bounds, widthPx: viewport.widthPx * ((bounds.east - bounds.west) / (b.east - b.west)) };
 }
 
 /** Lets a newer screen's message in before the slow part starts. */
@@ -47,6 +62,8 @@ const degPerPx = (viewport: MapViewport) => (viewport.bounds.east - viewport.bou
 
 interface Drawn {
   focusCode: string;
+  /** The ping shades it was drawn with: new ones (they come in a moment after a step) need a redraw. */
+  heatKey: string;
   degPerPx: number;
   window: Bbox;
   shapes: AreaShapes;
@@ -87,22 +104,24 @@ export class AreaRenderer {
     onDraft?: (update: AreaUpdate) => void,
   ): Promise<AreaUpdate | null> {
     // Reuse a complete drawing before starting any new terrain work.
-    const window = drawWindow(viewport);
-    const map = await this.service.fetchAreaMap(viewport, window.bounds, undefined, at.stage);
+    const map = await this.service.fetchAreaMap(viewport, drawWindow(viewport).bounds, undefined, at.stage);
     if (!map || !isCurrent()) return null;
+    // D is drawn whole (at the screen's scale), not just round the screen:
+    // zoomed out fast, the rest of the 동 is already there, not blank until the redraw.
+    const view = at.stage?.level === 'dong' ? wholeView(viewport, map) : viewport;
+    const window = drawWindow(view);
     const last = this.drawn;
-    if (last && last.focusCode === areaFocusKey(map) && inside(viewport.bounds, last.window) &&
+    if (last && last.focusCode === areaFocusKey(map) && last.heatKey === heatKeyOf(map) && inside(viewport.bounds, last.window) &&
       Math.abs(Math.log2(degPerPx(viewport) / last.degPerPx)) <= RESCALE_LOG2) {
       const labels = placeAreaLabels(last.shapes, viewport, last.labels, at.cover);
       if (sameLabels(labels, last.labels)) return null;
       last.labels = labels;
       return { labels };
     }
-    // The main map's 전국 and 시도 steps: the land is the areas themselves
-    // (their source outlines, unshaped), there at once. The base map's land
-    // for a whole 시도 took seconds to shape, and at that scale it shows
-    // nothing the areas don't — only the gaps between them, which this fills too.
-    const plain = plainLand(map, at.stage);
+    // The main map's A, B and C: the land is the step's own silhouette, there
+    // at once (no base map: the step shows nothing outside its own land).
+    // D zooms freely over the base map's land, parks and roads, redrawn as it zooms.
+    const plain = !!at.stage && at.stage.level !== 'dong';
     // Only fetch when a new drawing is needed; small pans reuse its terrain.
     // Start loading now, but paint administrative shapes without waiting for it.
     const baseMap = plain ? null : this.baseMaps.fetchBaseMap(window).catch(() => null);
@@ -117,15 +136,15 @@ export class AreaRenderer {
     // one stretched or shrunk over it reads as broken, so it gets the draft too.
     const stepped = !!at.stage && !!last && last.focusCode !== areaFocusKey(map);
     if (onDraft && (!last || stepped || !inside(viewport.bounds, last.window)) && (this.drawMs.get(map.focus.code.length) ?? Infinity) > DRAFT_AFTER_MS) {
-      const draft = renderAreaDraft(map, viewport, this.cache);
+      const draft = renderAreaDraft(map, view, this.cache);
       draftLabels = placeAreaLabels(draft, viewport, [], at.cover);
-      onDraft(this.update(draft, draftLabels, plain ?? undefined));
+      onDraft(this.update(draft, draftLabels, plain ? stepLand(draft) : undefined));
       // The map now shows the draft, not the last drawing.
       this.drawn = null;
     }
     await yieldToMessages();
     if (!isCurrent()) return null;
-    const full = this.draw(map, viewport, at.cover, draftLabels, plain ?? undefined);
+    const full = this.draw(map, view, at.cover, draftLabels, plain);
     if (plain) return full;
     // The base map for a whole 시군구 can take seconds: a step shows its
     // areas now, over the terrain already up, and the terrain follows.
@@ -135,21 +154,22 @@ export class AreaRenderer {
     this.drawn = null;
     const loaded = await baseMap!;
     if (!isCurrent()) return null;
-    const base = loaded ? shapeBaseMap(loaded, window) : undefined;
+    // D's roads keep one width per kind as it zooms (the step's only redrawn terrain).
+    const base = loaded ? shapeBaseMap(loaded, window, { steadyRoads: at.stage?.level === 'dong' }) : undefined;
     this.drawn = drawn;
     // An explicit missing base clears old terrain after a failed load. Drafts
     // omit the property so the UI can retain terrain only while loading.
     return 'shapes' in full ? { shapes: { ...full.shapes, base } } : full;
   }
 
-  private draw(map: AreaMap, viewport: MapViewport, cover: LabelCover | undefined, previous: AreaLabel[], base?: BaseShapes): AreaUpdate {
+  private draw(map: AreaMap, viewport: MapViewport, cover: LabelCover | undefined, previous: AreaLabel[], stepped: boolean): AreaUpdate {
     const started = performance.now();
     const shapes = renderAreaMap(map, viewport, this.cache);
     this.drawMs.set(map.focus.code.length, performance.now() - started);
     // Names stay where the draft put them if they still fit.
     const labels = placeAreaLabels(shapes, viewport, previous, cover);
-    this.drawn = { focusCode: areaFocusKey(map), degPerPx: degPerPx(viewport), window: areaRenderWindow(viewport), shapes, labels };
-    return this.update(shapes, labels, base);
+    this.drawn = { focusCode: areaFocusKey(map), heatKey: heatKeyOf(map), degPerPx: degPerPx(viewport), window: areaRenderWindow(viewport), shapes, labels };
+    return this.update(shapes, labels, stepped ? stepLand(shapes) : undefined);
   }
 
   private update(shapes: AreaShapes, labels: AreaLabel[], base?: BaseShapes): AreaUpdate {
