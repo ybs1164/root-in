@@ -8,8 +8,8 @@ import { areaService } from './useMapStage';
 
 /**
  * A, B and C's pieces (every 시도, the 시군구 of one, the 읍면동 of one)
- * shaded by my pings in them; A and B's with their names and newest pings
- * laid on them, C's with their names; on C and D my pings are pins right
+ * shaded by my pings in them; A and B's with their names and my pings' kind
+ * stickers on them (A: as many as each 시도's land holds), C's with their names; on C and D my pings are pins right
  * where they were taken (2026-12-10).
  * Placed once per stage and zoom: a drag moves the map, not the marks on it.
  */

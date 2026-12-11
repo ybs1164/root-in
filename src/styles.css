@@ -4080,11 +4080,6 @@ button:disabled {
   letter-spacing: 0.02em;
 }
 
-.map-stage-mark--ping {
-  font-size: 12px;
-  font-weight: 700;
-}
-
 .map-stage-mark--sort {
   position: relative;
 }
@@ -4099,8 +4094,8 @@ button:disabled {
 }
 
 .map-stage-mark--sort img {
-  /* SORT_PX: one sticker per kind of place pinged in the area, at the step's
-     fit; zoomed in, it grows with the land (--stage-grow, set by the map). */
+  /* SORT_PX: a place pinged there (A and B), at the step's fit; zoomed in,
+     it grows a little with the land (--stage-grow, set by the map). */
   display: block;
   width: calc(22px * var(--stage-grow, 1));
   height: calc(22px * var(--stage-grow, 1));
