@@ -175,7 +175,7 @@ export function createMarkerElement(label: string, variant: 'stop', onClick?: ()
   return el;
 }
 
-/** A mark on the map's steps (domain/stageMarks.ts); spots and B's stickers take taps, the rest go through to the map. */
+/** A mark on the map's steps (domain/stageMarks.ts); stickers take taps, names go through to the map. */
 export function createStageMarkElement(mark: StageMark, onSpot?: (mark: StageMark) => void): HTMLElement {
   const el = document.createElement('div');
   el.className = `map-stage-mark map-stage-mark--${mark.kind}`;
@@ -202,11 +202,6 @@ export function createStageMarkElement(mark: StageMark, onSpot?: (mark: StageMar
     }
     if (mark.ping) el.append(tapTarget());
     return el;
-  }
-  if (mark.kind !== 'name') el.insertAdjacentHTML('beforeend', pinGlyphSvg('pin', 'map-stage-mark__pin'));
-  if (mark.kind === 'spot') {
-    // A 0×0 box on the place: the pin stands on it, its name hangs under it.
-    el.append(tapTarget());
   }
   const label = document.createElement('span');
   label.textContent = mark.label;

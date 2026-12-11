@@ -6,19 +6,19 @@ import { poiStickerUrl } from './poiAppearance';
 import type { PlaceKind } from './placeKinds';
 
 /**
- * Laid on the main map's steps: an area's name; a place I pinged (`sort`, A
- * and B: its kind's sticker alone, where it was taken); or (`spot`, C and D) a ping's pin right where
- * it was taken, its place's name under it. Only spots take taps (the ping's
- * place opens, as do stickers); elsewhere a tap picks the area under the mark.
+ * Laid on the main map's steps: an area's name, or a place I pinged (`sort`,
+ * every step: its kind's sticker alone, where it was taken). Only stickers
+ * take taps (A: into their 시도; B and C: into D and the place's card; D: the
+ * card); elsewhere a tap picks the area under the mark.
  */
 export interface StageMark {
   key: string;
-  kind: 'name' | 'sort' | 'spot';
+  kind: 'name' | 'sort';
   center: LonLat;
   label: string;
   /** `sort`: the kind whose sticker it shows. */
   placeKind?: PlaceKind;
-  /** `spot`: the ping it stands for. */
+  /** `sort`: the ping it stands for. */
   ping?: StoredPing;
 }
 
@@ -46,9 +46,9 @@ export function heatByArea(by: Map<string, StoredPing[]>): Record<string, number
 }
 
 /**
- * C and D (2026-12-10): a pin for each place I pinged in these areas, where it
- * is, its tip on the spot (no name: the pins already say where). Pings at the
- * same place (~10 m) draw one pin.
+ * B, C and D (2026-12-11): a sticker of its kind for each place I pinged in
+ * these areas, right where it was taken, no name. Pings at the same place
+ * (~10 m) draw one sticker.
  */
 export function pingSpots(by: Map<string, StoredPing[]>): StageMark[] {
   const seen = new Set<string>();
@@ -58,7 +58,8 @@ export function pingSpots(by: Map<string, StoredPing[]>): StageMark[] {
       const at = `${ping.center[0].toFixed(4)},${ping.center[1].toFixed(4)}`;
       if (seen.has(at)) continue;
       seen.add(at);
-      marks.push({ key: `spot:${ping.id}`, kind: 'spot', center: ping.center, label: cut(ping.name, SPOT_NAME_MAX), ping });
+      const kind = pingKind(ping);
+      marks.push({ key: `sort:${ping.id}`, kind: 'sort', center: ping.center, label: kind, placeKind: kind, ping });
     }
   }
   return marks;
@@ -95,8 +96,6 @@ export function stageGrow(laidMpp: number, mpp: number): number {
   if (!(laidMpp > 0 && mpp > 0)) return 1;
   return Math.min(GROW_MAX, Math.max(GROW_MIN, (laidMpp / mpp) ** GROW_POWER));
 }
-/** A spot's place name is cut to this many characters (…). */
-const SPOT_NAME_MAX = 10;
 /** Grid steps across a piece when looking for the middle of its land. */
 const MIDDLE_GRID = 14;
 
@@ -163,8 +162,6 @@ export function pickAreaStickers(pings: StoredPing[], budget: number): StoredPin
 /** Where a sticker tries to go, in half-stickers from where it was taken: there first, then nearer to further. */
 const NUDGES: [number, number][] = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1],
   [2, 0], [-2, 0], [0, 2], [0, -2], [2, 1], [-2, 1], [2, -1], [-2, -1], [1, 2], [-1, 2], [1, -2], [-1, -2]];
-
-const cut = (name: string, max: number) => (name.length > max ? `${name.slice(0, max - 1)}…` : name);
 
 /**
  * Names and stickers for A or B (2026-12-08): each area's name a little below
@@ -251,19 +248,7 @@ export function placeStageMarks(
 
   // B (2026-12-11): every ping I took in the area as its place kind's
   // sticker, right where it was taken (one per spot) — no names, no pins.
-  if (sorts) {
-    const seen = new Set<string>();
-    for (const { area } of middles) {
-      for (const ping of by.get(area.code) ?? []) {
-        const at = `${ping.center[0].toFixed(4)},${ping.center[1].toFixed(4)}`;
-        if (seen.has(at)) continue;
-        seen.add(at);
-        const kind = pingKind(ping);
-        marks.push({ key: `sort:${ping.id}`, kind: 'sort', center: ping.center, label: kind, placeKind: kind, ping });
-      }
-    }
-    return marks;
-  }
+  if (sorts) return [...marks, ...pingSpots(by)];
 
   // A (2026-12-11): stickers of the kinds I pinged in each 시도, as many as
   // its land holds (`stickerBudget`), every kind before a second of any

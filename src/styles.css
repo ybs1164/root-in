@@ -4085,64 +4085,13 @@ button:disabled {
 }
 
 /* A sticker's tap target: the sticker and a little round it, at least 44px. */
-.map-stage-mark--sort .map-stage-mark__tap {
+.map-stage-mark__tap {
+  position: absolute;
   left: 50%;
   top: 50%;
   width: max(44px, 100%);
   height: max(44px, 100%);
   transform: translate(-50%, -50%);
-}
-
-.map-stage-mark--sort img {
-  /* SORT_PX: a place pinged there (A and B), at the step's fit; zoomed in,
-     it grows a little with the land (--stage-grow, set by the map). */
-  display: block;
-  width: calc(22px * var(--stage-grow, 1));
-  height: calc(22px * var(--stage-grow, 1));
-  object-fit: contain;
-  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 25%, transparent));
-}
-
-/* C and D: a 0×0 box on the place (the map owns the marker's transform, so
-   its centre is the place); the pin stands on it, its name hangs under it. */
-.map-stage-mark--spot {
-  position: relative;
-  display: block;
-  width: 0;
-  height: 0;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.map-stage-mark--spot .map-stage-mark__pin {
-  position: absolute;
-  left: -12px;
-  bottom: 0;
-  width: 24px;
-  height: 24px;
-  /* Over the deepest shade (the accent's own hue): the theme's darker icon
-     colour with a white rim, so it reads on any tone. */
-  color: var(--icon);
-  filter:
-    drop-shadow(0 0 1px var(--surface))
-    drop-shadow(0 0 1px var(--surface))
-    drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 30%, transparent));
-}
-
-.map-stage-mark--spot > span {
-  position: absolute;
-  top: 2px;
-  left: 0;
-  transform: translateX(-50%);
-}
-
-/* The tap target: pin and name, at least 44px tall. */
-.map-stage-mark__tap {
-  position: absolute;
-  left: -30px;
-  top: -30px;
-  width: 60px;
-  height: 50px;
   padding: 0;
   border: 0;
   background: none;
@@ -4150,27 +4099,14 @@ button:disabled {
   cursor: pointer;
 }
 
-.map-stage-mark__pin {
-  width: 24px;
-  height: 24px;
-  /* The marker centres the pin (the map owns the marker's transform): lift
-     the pin itself half its height so its tip sits on the place. */
-  transform: translateY(-12px);
-  /* Over the deepest shade (the accent's own hue): the theme's darker icon
-     colour with a white rim, so it reads on any tone. */
-  color: var(--icon);
-  filter:
-    drop-shadow(0 0 1px var(--surface))
-    drop-shadow(0 0 1px var(--surface))
-    drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 30%, transparent));
-}
-
-.map-stage-mark__pin {
-  width: 20px;
-  height: 20px;
-  flex: none;
-  color: var(--accent);
-  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 30%, transparent));
+.map-stage-mark--sort img {
+  /* SORT_PX: a place pinged there (every step), at the step's fit; zoomed in,
+     it grows a little with the land (--stage-grow, set by the map). */
+  display: block;
+  width: calc(22px * var(--stage-grow, 1));
+  height: calc(22px * var(--stage-grow, 1));
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 25%, transparent));
 }
 
 /* 전국 · 시도 · 시군구 (useMapStage): the area in focus, under the search bar

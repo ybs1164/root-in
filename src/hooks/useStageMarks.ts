@@ -9,7 +9,7 @@ import { areaService } from './useMapStage';
 /**
  * A, B and C's pieces (every 시도, the 시군구 of one, the 읍면동 of one)
  * shaded by my pings in them; A and B's with their names and my pings' kind
- * stickers on them (A: as many as each 시도's land holds), C's with their names; on C and D my pings are pins right
+ * stickers on them (A: as many as each 시도's land holds), C's with their names; on C and D my pings are stickers right
  * where they were taken (2026-12-10).
  * Placed once per stage and zoom: a drag moves the map, not the marks on it.
  */
@@ -21,7 +21,7 @@ export function useStageMarks(stage: MapStage, pings: StoredPing[], viewport: Ma
     : stage.level === 'sgg' && stage.code ? `sgg:${stage.code}`
     : stage.level === 'dong' ? `dong:${stage.sgg.code}:${stage.code}` : null;
   const namesOnly = key?.startsWith('sgg:') ?? false;
-  // D: no names (the title says it), only my pings' pins.
+  // D: no names (the title says it), only my pings' stickers.
   const spotsOnly = key?.startsWith('dong:') ?? false;
   const [areas, setAreas] = useState<{ key: string; list: AdminArea[] } | null>(null);
   useEffect(() => {
@@ -47,7 +47,7 @@ export function useStageMarks(stage: MapStage, pings: StoredPing[], viewport: Ma
   const scale = viewport ? Math.round(Math.log2(viewport.widthPx / (viewport.bounds.east - viewport.bounds.west)) * 8) : null;
   const marks = useMemo(() => {
     if (!list || !by || !counted) return [];
-    // C and D: my pings as pins where they were taken.
+    // C and D: my pings as stickers where they were taken.
     const spots = namesOnly || spotsOnly ? pingSpots(counted) : [];
     if (spotsOnly) return spots;
     if (!viewport) return spots;

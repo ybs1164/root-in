@@ -79,6 +79,8 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
   title: string;
   /** Straight to D for the 읍면동 under a place (close on it, or the whole 읍면동); true once landed there. */
   diveTo: (at: LonLat, close?: boolean) => Promise<boolean>;
+  /** B for the 시도 under a place, fitted. */
+  toSido: (at: LonLat) => Promise<void>;
 } {
   const [stage, setStageState] = useState<MapStage>({ level: 'sgg', code: null, name: '', bbox: null, floorMpp: null });
   // What the area worker splits: set as a step's move ends, so the old split stays up while it glides.
@@ -343,7 +345,7 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
     };
   }, [mapEl, active, map, toNation, toSido, toSgg, toDong, outToSgg]);
 
-  return { stage, areaStage, areaViewport: landing, title: stageTitle(stage), diveTo };
+  return { stage, areaStage, areaViewport: landing, title: stageTitle(stage), diveTo, toSido };
 }
 
 /** A step's own area (the land it shows), by its code; null if it can't be loaded. */

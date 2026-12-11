@@ -813,7 +813,7 @@ export default function App() {
   const stageMarksShown = tab === 'pins' && !groupOpen &&
     (stepped || ((mapStage.stage.level === 'sgg' || mapStage.stage.level === 'dong') && !routeMode));
   // B's stickers were laid out at the step's fit (areaViewport); they grow with the map from there.
-  const stageLaidMpp = (mapStage.stage.level === 'nation' || mapStage.stage.level === 'sido') && mapStage.areaViewport ? metersPerPixel(mapStage.areaViewport) : undefined;
+  const stageLaidMpp = mapStage.stage.level !== 'dong' && mapStage.areaViewport ? metersPerPixel(mapStage.areaViewport) : undefined;
   useEffect(() => {
     mapRef.current?.setStageMarks(stageMarksShown ? stageMarks.marks : [], (mark) => void tapSpot.current(mark), stageLaidMpp);
   }, [stageMarks.marks, stageMarksShown, mapProvider, stageLaidMpp]);
@@ -1052,8 +1052,10 @@ export default function App() {
   // place), else the new pin card, as a searched place opens.
   tapSpot.current = async ({ ping }) => {
     if (!ping || routeMode) return;
-    // A, B and C: into the ping's 읍면동 (D) first, then its card there.
     const level = mapStage.stage.level;
+    // A (2026-12-11): a sticker steps into its 시도 (B), no card yet.
+    if (level === 'nation') return void mapStage.toSido(ping.center);
+    // B and C: into the ping's 읍면동 (D) first, then its card there.
     if (level !== 'dong' && !(await mapStage.diveTo(ping.center))) return;
     const place: PlaceRef = { id: `ping:${ping.id}`, name: ping.name, center: ping.center, address: ping.address, kind: ping.kind };
     const pin = pins.find((p) => p.id === ping.pinId) ?? pins.find((p) => p.place.id === `visit:${ping.id}`) ??
