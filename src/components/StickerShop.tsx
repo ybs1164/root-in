@@ -70,9 +70,8 @@ function ThemeSquare({ theme }: { theme: ShopTheme }) {
 }
 
 /**
- * The place sticker groups as tiles, then one standing for those still to
- * come. A group is had on its own and its stickers go on any place; for now
- * every group there is comes with the app.
+ * The place sticker groups on sale as tiles, then one standing for those
+ * still to come. A group is had on its own and its stickers go on any place.
  */
 function GroupTiles({ groups, onOpen }: { groups: readonly StickerSection[]; onOpen: (group: StickerSection) => void }) {
   return (
@@ -304,8 +303,14 @@ const groupBody = (g: StickerSection) => <GroupRowKinds section={g} />;
 const VIEW_TITLES = {
   mine: '내 스티커함',
   packs: '스티커 팩',
-  places: '장소 스티커',
+  places: '색다른 장소 스티커',
 } as const;
+
+/**
+ * The place sticker groups on sale. The ones that come with the app (every
+ * group so far) are mine already and not shown in the shop, like the default packs.
+ */
+const SALE_GROUPS: readonly StickerSection[] = [];
 
 type Detail = { kind: 'pack'; theme: ShopTheme } | { kind: 'group'; group: StickerSection };
 
@@ -521,13 +526,13 @@ export default function StickerShop({
           </div>
 
           <div className="shop-section">
-            <h3>장소 스티커</h3>
+            <h3>색다른 장소 스티커</h3>
             <button className="shop-more" onClick={() => setView('places')}>
               더보기
             </button>
           </div>
           <div className="shop-shelf" data-swipe-keep>
-            <GroupTiles groups={groups} onOpen={(group) => setDetail({ kind: 'group', group })} />
+            <GroupTiles groups={SALE_GROUPS} onOpen={(group) => setDetail({ kind: 'group', group })} />
           </div>
 
           <div className="shop-section">
@@ -541,9 +546,11 @@ export default function StickerShop({
               </button>
             </span>
           </div>
-          {rankTab === 'places' ? (
+          {rankTab === 'places' && !SALE_GROUPS.length ? (
+            <p className="shop-mine__empty">새 장소 스티커를 준비 중이에요.</p>
+          ) : rankTab === 'places' ? (
             <ol className="shop-rank">
-              {trendingThemes(groups).map((g, i) => (
+              {trendingThemes(SALE_GROUPS).map((g, i) => (
                 <li key={g.label}>
                   <button className="shop-rank__row" onClick={() => setDetail({ kind: 'group', group: g })}>
                     <span className={`shop-rank__no ${i < 3 ? 'is-top' : ''}`}>{i + 1}</span>
@@ -604,7 +611,7 @@ export default function StickerShop({
       ) : view === 'places' ? (
         <div key={view} className="sticker-shop__scroll">
           <div className="shop-places">
-            <GroupTiles groups={groups} onOpen={(group) => setDetail({ kind: 'group', group })} />
+            <GroupTiles groups={SALE_GROUPS} onOpen={(group) => setDetail({ kind: 'group', group })} />
           </div>
         </div>
       ) : (
@@ -623,10 +630,10 @@ export default function StickerShop({
                 <h3>스티커 팩</h3>
                 <span className="shop-tabs" role="tablist" aria-label="스티커 팩 보기">
                   <button role="tab" aria-selected={mineTab === 'shown'} className={mineTab === 'shown' ? 'is-on' : ''} onClick={() => setMineTab('shown')}>
-                    내 팩
+                    MY
                   </button>
                   <button role="tab" aria-selected={mineTab === 'hidden'} className={mineTab === 'hidden' ? 'is-on' : ''} onClick={() => setMineTab('hidden')}>
-                    숨긴 팩
+                    숨김
                   </button>
                 </span>
               </div>
@@ -650,7 +657,7 @@ export default function StickerShop({
                 <h3>장소 스티커</h3>
                 <span className="shop-tabs" role="tablist" aria-label="장소 스티커 보기">
                   <button role="tab" aria-selected={groupTab === 'shown'} className={groupTab === 'shown' ? 'is-on' : ''} onClick={() => setGroupTab('shown')}>
-                    내 스티커
+                    MY
                   </button>
                   <button
                     role="tab"
@@ -658,7 +665,7 @@ export default function StickerShop({
                     className={groupTab === 'hidden' ? 'is-on' : ''}
                     onClick={() => setGroupTab('hidden')}
                   >
-                    숨긴 스티커
+                    숨김
                   </button>
                 </span>
               </div>
