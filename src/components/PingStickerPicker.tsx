@@ -35,17 +35,26 @@ function FittedSticker({ kind }: { kind: PlaceKind }) {
 
 /**
  * 스티커 선택's body: the place as it will look (its sticker, big, over its
- * name), then the place stickers to pick another. The chips filter the list:
- * 전체 (to start with) shows every group under its name, a group only its own.
+ * name), then the place stickers to pick another. The chips (전체, then each
+ * group's own sticker) filter the list: 전체 (to start with) shows every group
+ * under its name, a group only its own.
  */
 export default function PingStickerPicker({ place, kind, onPick }: PingStickerPickerProps) {
   const sections = useMemo(stickerSections, []);
   // null = 전체.
   const [only, setOnly] = useState<string | null>(null);
   const shown = only ? sections.filter((s) => s.label === only) : sections;
-  const chip = (label: string, value: string | null) => (
-    <button key={label} type="button" className={`ping-stickers__chip ${only === value ? 'is-on' : ''}`} aria-pressed={only === value} onClick={() => setOnly(value)}>
-      {label}
+  const chip = (label: string, value: string | null, cover?: PlaceKind) => (
+    <button
+      key={label}
+      type="button"
+      className={`ping-stickers__chip ${cover ? 'ping-stickers__chip--icon' : ''} ${only === value ? 'is-on' : ''}`}
+      aria-pressed={only === value}
+      aria-label={label}
+      title={label}
+      onClick={() => setOnly(value)}
+    >
+      {cover ? <FittedSticker kind={cover} /> : label}
     </button>
   );
 
@@ -59,7 +68,7 @@ export default function PingStickerPicker({ place, kind, onPick }: PingStickerPi
       </div>
       <div className="ping-stickers__chips" data-swipe-keep role="group" aria-label="스티커 분류">
         {chip('전체', null)}
-        {sections.map((section) => chip(section.label, section.label))}
+        {sections.map((section) => chip(section.label, section.label, section.cover))}
       </div>
       {/* Keyed by the filter: a new filter starts at the top of its list. */}
       <div key={only ?? 'all'} className="ping-stickers__grid" role="radiogroup" aria-label="장소 스티커">

@@ -5948,6 +5948,20 @@ button:disabled {
   font-size: 13px;
 }
 
+.ping-stickers__chip--icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.ping-stickers__chip--icon .ping-stickers__art {
+  width: 30px;
+  height: 30px;
+  --edge-w: 0.7px;
+}
+
 .ping-stickers__chip.is-on {
   background: var(--accent);
   color: var(--on-accent);

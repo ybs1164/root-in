@@ -14,6 +14,10 @@ describe('stickerSections', () => {
     for (const kind of all) expect(APPROVED_POI_STICKERS).toContain(kind);
     expect(sections.every((s) => s.kinds.length > 0)).toBe(true);
     expect(sections[0].label).toBe('식당');
+    expect(all.length).toBe(APPROVED_POI_STICKERS.length);
+    expect(sections.map((s) => s.label)).not.toContain('화장실');
+    expect(sections.find((s) => s.label === '교통')?.kinds).toContain('parking');
+    for (const s of sections) expect(s.kinds).toContain(s.cover);
   });
 });
 

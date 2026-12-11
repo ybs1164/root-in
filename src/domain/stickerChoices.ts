@@ -1,22 +1,49 @@
 import { APPROVED_POI_STICKERS } from './poiStickerKinds';
-import { KIND_GROUPS, KIND_ICON, isPlaceKind, type PlaceKind } from './placeKinds';
+import { KIND_ICON, isPlaceKind, type PlaceKind } from './placeKinds';
+import type { PinIcon } from '../types/pin';
 import type { PlaceRef } from '../types/course';
 import { stickerBounds } from './poiAppearance';
 import { POI_STICKER_SCALE } from './poiStickerScale';
 
 export interface StickerSection {
   label: string;
+  /** The sticker that stands for the group on its chip. */
+  cover: PlaceKind;
   kinds: PlaceKind[];
 }
 
 /**
- * Every place sticker there is artwork for, in the kind groups' order (식당,
- * 카페·디저트 …): what 스티커 선택 offers. A kind with no approved artwork can't
- * be picked (it would draw as a glyph), and an empty group is left out.
+ * 스티커 선택's groups: the kind groups, with the small ones folded into a
+ * neighbour (화장실 into 생활 서비스·기관, 차 into 교통, 미용 into 가게, 명소 into
+ * 공연·놀거리) — only here; pin categories keep `KIND_GROUPS` as it is.
+ */
+const STICKER_GROUPS: readonly { label: string; cover: PlaceKind; icons: readonly PinIcon[] }[] = [
+  { label: '식당', cover: 'meat', icons: ['food'] },
+  { label: '카페·디저트', cover: 'donut', icons: ['cafe'] },
+  { label: '술집', cover: 'pub', icons: ['bar'] },
+  { label: '가게', cover: 'mart', icons: ['shop', 'salon'] },
+  { label: '숙소', cover: 'pension', icons: ['stay'] },
+  { label: '운동·레저', cover: 'racket', icons: ['dumbbell'] },
+  { label: '공연·놀거리', cover: 'cinema', icons: ['theater', 'photo'] },
+  { label: '자연', cover: 'park', icons: ['tree'] },
+  { label: '병원·약국', cover: 'hospital', icons: ['hospital'] },
+  { label: '생활 서비스·기관', cover: 'building', icons: ['building', 'restroom'] },
+  { label: '공부', cover: 'library', icons: ['school'] },
+  { label: '교통', cover: 'station', icons: ['bus', 'car'] },
+];
+
+/**
+ * Every place sticker there is artwork for, in those groups (식당, 카페·디저트
+ * …): what 스티커 선택 offers. A kind with no approved artwork can't be picked
+ * (it would draw as a glyph), and an empty group is left out.
  */
 export function stickerSections(): StickerSection[] {
   const kinds = APPROVED_POI_STICKERS.filter(isPlaceKind);
-  return KIND_GROUPS.map((group) => ({ label: group.label, kinds: kinds.filter((kind) => KIND_ICON[kind] === group.icon) })).filter((s) => s.kinds.length > 0);
+  return STICKER_GROUPS.map((group) => ({
+    label: group.label,
+    cover: group.cover,
+    kinds: group.icons.flatMap((icon) => kinds.filter((kind) => KIND_ICON[kind] === icon)),
+  })).filter((s) => s.kinds.length > 0);
 }
 
 /** The sticker a place starts with in 스티커 선택: its own kind (or its pin's), else the building every unknown pin draws as. */
