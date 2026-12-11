@@ -65,6 +65,7 @@ export class MapLibreCourseMap implements CourseMap {
   private nearbyMarkers = new Map<string, Marker>();
   private stageMarks: Marker[] = [];
   private stageMpp: number | null = null;
+  private stageGrowMax: number | undefined;
   private groupMarkers: Marker[] = [];
   private guide: [number, number][] = [];
   private areas: AreaShapes | null = null;
@@ -241,8 +242,9 @@ export class MapLibreCourseMap implements CourseMap {
     });
   }
 
-  setStageMarks(marks: StageMark[], onSpot?: (mark: StageMark) => void, sizedAtMpp?: number): void {
+  setStageMarks(marks: StageMark[], onSpot?: (mark: StageMark) => void, sizedAtMpp?: number, growMax?: number): void {
     this.stageMpp = sizedAtMpp ?? null;
+    this.stageGrowMax = growMax;
     this.growStageMarks();
     this.stageMarks.forEach((m) => m.remove());
     this.stageMarks = marks.map((mark) =>
@@ -260,7 +262,7 @@ export class MapLibreCourseMap implements CourseMap {
     // At the middle of the screen, as the viewport reports it (the map is tilted).
     const widthPx = (b.getEast() - b.getWest()) / (360 / (512 * 2 ** this.map.getZoom()));
     const mpp = metersPerPixel({ bounds: { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, widthPx });
-    box.style.setProperty('--stage-grow', String(stageGrow(this.stageMpp, mpp)));
+    box.style.setProperty('--stage-grow', String(stageGrow(this.stageMpp, mpp, this.stageGrowMax)));
   }
 
   setNearbyPlaces(places: PlaceRef[]): void {

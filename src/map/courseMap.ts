@@ -35,13 +35,13 @@ export interface CourseMap {
   setPins(pins: PinMarker[]): void;
   /** Public places visible at neighborhood scale, below saved pins. */
   setNearbyPlaces(places: PlaceRef[]): void;
-  /** 전국 and 시도 steps: area names and my latest pings over them (not tappable); [] clears them. */
-  /** `onSpot`: a C or D ping pin was tapped. */
   /**
-   * `sizedAtMpp`: the meters per pixel the marks were laid out at — B's kind
-   * stickers grow and shrink with the map from there (`--stage-grow`).
+   * The steps' marks: area names and my pings' stickers; [] clears them.
+   * `onSpot`: a sticker was tapped. `sizedAtMpp`: the meters per pixel the
+   * marks were laid out at — the stickers grow and shrink with the map from
+   * there (`--stage-grow`), at most `growMax` times.
    */
-  setStageMarks(marks: StageMark[], onSpot?: (mark: StageMark) => void, sizedAtMpp?: number): void;
+  setStageMarks(marks: StageMark[], onSpot?: (mark: StageMark) => void, sizedAtMpp?: number, growMax?: number): void;
   /** We Now: a group's pings (dots, each member's latest as their face); [] clears them. Not tappable. */
   setGroupPings(marks: GroupPingMark[]): void;
   /** A faint dashed line (e.g. "이 카테고리 잇기"); not a saved course. */

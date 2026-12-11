@@ -83,7 +83,7 @@ import { createMapStack } from './map/createCourseMap';
 import { withStageLock, type StagedCourseMap } from './map/stagedCourseMap';
 import { useMapStage } from './hooks/useMapStage';
 import { useStageMarks } from './hooks/useStageMarks';
-import type { StageMark } from './domain/stageMarks';
+import { DONG_GROW_MAX, type StageMark } from './domain/stageMarks';
 import { NEARBY_PLACES_SHOWN } from './domain/mapStage';
 import { pointPlace, type PlaceSearchService } from './services/placeSearch/placeSearchService';
 import { withRecentCategory } from './services/settingsRepository';
@@ -812,11 +812,15 @@ export default function App() {
   // A and B's names and pings; C's 읍면동 names and C and D's ping pins, out of a route's way.
   const stageMarksShown = tab === 'pins' && !groupOpen &&
     (stepped || ((mapStage.stage.level === 'sgg' || mapStage.stage.level === 'dong') && !routeMode));
-  // B's stickers were laid out at the step's fit (areaViewport); they grow with the map from there.
-  const stageLaidMpp = mapStage.stage.level !== 'dong' && mapStage.areaViewport ? metersPerPixel(mapStage.areaViewport) : undefined;
+  // The stickers were laid out at the step's fit (areaViewport; D's, its floor);
+  // they grow a little with the map from there — D's further, up close on a place.
+  const inDong = mapStage.stage.level === 'dong';
+  const stageLaidMpp = mapStage.stage.level === 'dong' ? mapStage.stage.floorMpp ?? undefined
+    : mapStage.areaViewport ? metersPerPixel(mapStage.areaViewport) : undefined;
+  const stageGrowMax = inDong ? DONG_GROW_MAX : undefined;
   useEffect(() => {
-    mapRef.current?.setStageMarks(stageMarksShown ? stageMarks.marks : [], (mark) => void tapSpot.current(mark), stageLaidMpp);
-  }, [stageMarks.marks, stageMarksShown, mapProvider, stageLaidMpp]);
+    mapRef.current?.setStageMarks(stageMarksShown ? stageMarks.marks : [], (mark) => void tapSpot.current(mark), stageLaidMpp, stageGrowMax);
+  }, [stageMarks.marks, stageMarksShown, mapProvider, stageLaidMpp, stageGrowMax]);
   useEffect(() => {
     mapRef.current?.setAreaMap(areaMap);
   }, [areaMap, mapProvider]);

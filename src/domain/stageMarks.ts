@@ -91,10 +91,13 @@ const GROW_POWER = 0.3;
 const GROW_MIN = 0.7;
 const GROW_MAX = 1.8;
 
-/** How much bigger B's stickers draw: the map zoomed from `laidMpp` (their layout) to `mpp`, softened. */
-export function stageGrow(laidMpp: number, mpp: number): number {
+/** D's stickers may grow further (2026-12-11): zoomed right in on a place, they're its mark. */
+export const DONG_GROW_MAX = 2.4;
+
+/** How much bigger the stickers draw: the map zoomed from `laidMpp` (their layout) to `mpp`, softened, at most `max`. */
+export function stageGrow(laidMpp: number, mpp: number, max = GROW_MAX): number {
   if (!(laidMpp > 0 && mpp > 0)) return 1;
-  return Math.min(GROW_MAX, Math.max(GROW_MIN, (laidMpp / mpp) ** GROW_POWER));
+  return Math.min(max, Math.max(GROW_MIN, (laidMpp / mpp) ** GROW_POWER));
 }
 /** Grid steps across a piece when looking for the middle of its land. */
 const MIDDLE_GRID = 14;

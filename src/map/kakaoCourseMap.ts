@@ -51,6 +51,7 @@ export class KakaoCourseMap implements CourseMap {
   private nearbyOverlays = new Map<string, KakaoOverlay>();
   private stageOverlays: KakaoOverlay[] = [];
   private stageMpp: number | null = null;
+  private stageGrowMax: number | undefined;
   private groupOverlays: Overlay[] = [];
   private guide: Overlay | null = null;
   private areas: AreaShapes | null = null;
@@ -244,8 +245,9 @@ export class KakaoCourseMap implements CourseMap {
     return [...existing.slice(0, list.length), ...list.slice(existing.length).map((rings, k) => this.polygon(rings, fill(existing.length + k), zIndex))];
   }
 
-  setStageMarks(marks: StageMark[], onSpot?: (mark: StageMark) => void, sizedAtMpp?: number): void {
+  setStageMarks(marks: StageMark[], onSpot?: (mark: StageMark) => void, sizedAtMpp?: number, growMax?: number): void {
     this.stageMpp = sizedAtMpp ?? null;
+    this.stageGrowMax = growMax;
     this.growStageMarks();
     this.stageOverlays.forEach((o) => o.setMap(null));
     this.stageOverlays = marks.map((mark) => new this.maps.CustomOverlay({
@@ -264,7 +266,7 @@ export class KakaoCourseMap implements CourseMap {
     const sw = b.getSouthWest();
     const ne = b.getNorthEast();
     const mpp = metersPerPixel({ bounds: { west: sw.getLng(), south: sw.getLat(), east: ne.getLng(), north: ne.getLat() }, widthPx: this.container.clientWidth });
-    this.container.style.setProperty('--stage-grow', String(stageGrow(this.stageMpp, mpp)));
+    this.container.style.setProperty('--stage-grow', String(stageGrow(this.stageMpp, mpp, this.stageGrowMax)));
   }
 
   setNearbyPlaces(places: PlaceRef[]): void {

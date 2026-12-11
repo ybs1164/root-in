@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StoredPing } from './dayPings';
-import { AREA_STICKERS_MAX, pickAreaStickers, stageGrow, stickerBudget } from './stageMarks';
+import { AREA_STICKERS_MAX, DONG_GROW_MAX, pickAreaStickers, stageGrow, stickerBudget } from './stageMarks';
 
 let n = 0;
 const ping = (kind: string, lon: number, lat = 37.5): StoredPing =>
@@ -19,6 +19,7 @@ describe('stageGrow', () => {
     expect(stageGrow(100, 10_000)).toBe(0.7);
     expect(stageGrow(0, 10)).toBe(1);
     expect(stageGrow(100, Number.NaN)).toBe(1);
+    expect(stageGrow(100, 1, DONG_GROW_MAX)).toBe(DONG_GROW_MAX);
   });
 });
 
