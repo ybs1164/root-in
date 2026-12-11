@@ -52,6 +52,9 @@ function layerColour(layer: MapLayerSpec): string | maplibregl.ExpressionSpecifi
 /** Matches the area names' fade (.map-area-label transition). */
 const TINT_FADE_MS = 250;
 const FOCUS_ZOOM = 15;
+/** The main map's fixed tilt, in degrees (MapLibre only; Kakao maps are flat). */
+const MAP_PITCH = 40;
+
 export class MapLibreCourseMap implements CourseMap {
   readonly provider = 'maplibre' as const;
   private readonly map: MapLibreMap;
@@ -85,8 +88,17 @@ export class MapLibreCourseMap implements CourseMap {
       },
       center: options.center,
       zoom: 12,
+      // Seen from a slight angle, as TODAY's and the groups' little maps are
+      // (2026-12-11), fixed: the user neither tilts nor turns it.
+      pitch: MAP_PITCH,
+      minPitch: MAP_PITCH,
+      maxPitch: MAP_PITCH,
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
       attributionControl: false,
     });
+    this.map.touchZoomRotate.disableRotation();
     // MapLibre's own size watch skips the first report it gets, taking it for
     // the size it started at. On an iPhone opening the app, the web view can
     // still be settling when the map is made: the size that settles is that
@@ -112,8 +124,10 @@ export class MapLibreCourseMap implements CourseMap {
       // Turned, the bounds are the box around the rotated screen; report the
       // pixel width of that box so meters per pixel (and with it the area
       // gaps, sized in pixels) stay true.
-      const turn = (this.map.getBearing() * Math.PI) / 180;
-      const widthPx = container.clientWidth * Math.abs(Math.cos(turn)) + container.clientHeight * Math.abs(Math.sin(turn));
+      // Tilted (MAP_PITCH), the far side spans more than the near: report the
+      // width the bounds would have at the scale in the middle of the screen,
+      // so meters per pixel (and the area gaps, sized in pixels) hold there.
+      const widthPx = (b.getEast() - b.getWest()) / (360 / (512 * 2 ** this.map.getZoom()));
       options.onViewportChange?.({
         bounds: { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() },
         widthPx,
@@ -249,7 +263,9 @@ export class MapLibreCourseMap implements CourseMap {
       return;
     }
     const b = this.map.getBounds();
-    const mpp = metersPerPixel({ bounds: { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, widthPx: box.clientWidth });
+    // At the middle of the screen, as the viewport reports it (the map is tilted).
+    const widthPx = (b.getEast() - b.getWest()) / (360 / (512 * 2 ** this.map.getZoom()));
+    const mpp = metersPerPixel({ bounds: { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, widthPx });
     box.style.setProperty('--stage-grow', String(stageGrow(this.stageMpp, mpp)));
   }
 

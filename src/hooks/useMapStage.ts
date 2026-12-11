@@ -77,8 +77,8 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
    */
   areaViewport: MapViewport | null;
   title: string;
-  /** Straight to D for the 읍면동 under a place; true once landed there. */
-  diveTo: (at: LonLat) => Promise<boolean>;
+  /** Straight to D for the 읍면동 under a place (close on it, or the whole 읍면동); true once landed there. */
+  diveTo: (at: LonLat, close?: boolean) => Promise<boolean>;
 } {
   const [stage, setStageState] = useState<MapStage>({ level: 'sgg', code: null, name: '', bbox: null, floorMpp: null });
   // What the area worker splits: set as a step's move ends, so the old split stays up while it glides.
@@ -200,9 +200,10 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
 
   /**
    * Straight to D for the 읍면동 under `at`, from any step (a tapped sticker
-   * or ping pin on B or C, 2026-12-11); resolves true once it has landed.
+   * or ping pin on B or C, close on the place; where I am when the map first
+   * opens, the whole 읍면동 — 2026-12-11); resolves true once it has landed.
    */
-  const diveTo = useCallback(async (at: LonLat): Promise<boolean> => {
+  const diveTo = useCallback(async (at: LonLat, close = true): Promise<boolean> => {
     const ask = ++lookup.current;
     const sgg = await areaService().sggAt(at);
     const dong = sgg ? await areaService().dongAt(sgg.code, at) : null;
@@ -214,7 +215,7 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
     // Glides in close on the place (not the whole 읍면동), but may still zoom out to the 읍면동's fit.
     const box = fitBox();
     const fit = fitMpp(bbox, box);
-    const mpp = await step(next, closeBbox(at, box, Math.min(CLOSE_MPP, fit)));
+    const mpp = await step(next, close ? closeBbox(at, box, Math.min(CLOSE_MPP, fit)) : bbox);
     const now = stageRef.current as MapStage;
     if (!mpp || now !== next) return false;
     const floorMpp = Math.max(fit, mpp);

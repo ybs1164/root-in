@@ -845,9 +845,8 @@ export default function App() {
     if (!map || !me || centeredOnMe.current || groupOpen) return;
     centeredOnMe.current = true;
     // Not over something already on screen (a received route, a search result).
-    // No padding: the pin button pins at the map's true center, so pressing it
-    // right away lands on the dot.
-    if (!shownRoute && !preview) map.focus(me.center);
+    // Opens in D: the 읍면동 I'm in, whole (2026-12-11).
+    if (!shownRoute && !preview) void mapStage.diveTo(me.center, false);
   }, [me, mapProvider, groupOpen]);
 
   const stopsKey = shownStops.map((p) => p.id).join('|');
