@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { APPROVED_POI_STICKERS } from './poiStickerKinds';
 import { stickerBounds } from './poiAppearance';
 import { readFileSync } from 'node:fs';
-import { fitSticker, formatStickerGroups, readStickerGroups, startSticker, stickerSections } from './stickerChoices';
+import { arrangeSections, fitSticker, formatStickerGroups, readStickerGroups, shownSections, startSticker, stickerSections, type StickerSection } from './stickerChoices';
 
 const place = { id: 'p', name: '카페', center: [127, 37.5] as [number, number] };
 
@@ -67,5 +67,22 @@ describe('readStickerGroups', () => {
     expect(sections[1].label).toBe('기타');
     expect(sections[1].kinds).toHaveLength(APPROVED_POI_STICKERS.length - 1);
     expect(readStickerGroups(null)[0].kinds).toHaveLength(APPROVED_POI_STICKERS.length);
+  });
+});
+
+describe('arranging the groups', () => {
+  const sections = [
+    { label: 'A', cover: 'cafe', kinds: ['cafe'] },
+    { label: 'B', cover: 'meat', kinds: ['meat'] },
+    { label: 'C', cover: 'park', kinds: ['park'] },
+  ] as StickerSection[];
+
+  it('puts the ordered groups first, the rest after in file order', () => {
+    expect(arrangeSections(sections, ['C', 'gone']).map((s) => s.label)).toEqual(['C', 'A', 'B']);
+  });
+
+  it('leaves hidden groups out, but never all of them', () => {
+    expect(shownSections(sections, { order: ['B'], hidden: ['A'] }).map((s) => s.label)).toEqual(['B', 'C']);
+    expect(shownSections(sections, { order: [], hidden: ['A', 'B', 'C'] }).map((s) => s.label)).toEqual(['A']);
   });
 });

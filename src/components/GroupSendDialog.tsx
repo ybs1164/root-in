@@ -9,7 +9,8 @@ import type { PlaceRef } from '../types/course';
 import type { Pin, PinCategory } from '../types/pin';
 import PinGlyph from './PinGlyph';
 import PingStickerPicker from './PingStickerPicker';
-import { startSticker } from '../domain/stickerChoices';
+import { firstSticker } from '../domain/stickerChoices';
+import { loadStickerGroupPrefs } from '../services/placeStickerGroupRepository';
 import type { PlaceKind } from '../domain/placeKinds';
 import { GroupCover } from './WeNowPage';
 
@@ -76,7 +77,9 @@ export default function GroupSendDialog({ groups, status, places, placeProblem, 
   const spot = places?.here ?? null;
   const listed = places ? [...places.visited, ...places.others] : [];
   const place = typing ? (spot && typedCameraPlace(spot, typedName)) : (listed.find((p) => p.id === placeId) ?? (places && firstCameraPlace(places)));
-  const stickerOf = (p: PlaceRef) => stickers[p.id] ?? startSticker(p, pins.find((pin) => pin.place.id === p.id)?.place);
+  // The groups hidden in 내 스티커함: a place whose own sticker is in one starts unpicked.
+  const [hiddenGroups] = useState(() => loadStickerGroupPrefs().hidden);
+  const stickerOf = (p: PlaceRef) => stickers[p.id] ?? firstSticker(p, pins.find((pin) => pin.place.id === p.id)?.place, hiddenGroups);
   // No close() in cleanup: it would fire onClose during StrictMode's check (as ConfirmDialog).
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -96,7 +99,7 @@ export default function GroupSendDialog({ groups, status, places, placeProblem, 
   const send = async () => {
     if (!place || busy) return;
     setBusy(true);
-    const failed = await onSend(ids, { ...place, kind: stickerOf(place) }, categoryOf(place));
+    const failed = await onSend(ids, { ...place, kind: stickerOf(place) ?? place.kind }, categoryOf(place));
     setBusy(false);
     if (failed) setProblem(failed);
     else dialogRef.current?.close();
@@ -320,7 +323,7 @@ export default function GroupSendDialog({ groups, status, places, placeProblem, 
           </div>
           <div className="ticket-dialog__stub ticket-dialog__split">
             <button onClick={() => setStep('place')}>이전</button>
-            <button className="is-action" onClick={() => setStep('groups')}>
+            <button className="is-action" disabled={!stickerOf(place)} onClick={() => setStep('groups')}>
               다음
             </button>
           </div>

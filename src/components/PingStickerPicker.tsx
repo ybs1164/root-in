@@ -1,38 +1,17 @@
 import { Star } from 'lucide-react';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
-import { poiStickerUrl } from '../domain/poiAppearance';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { PlaceKind } from '../domain/placeKinds';
-import { fitSticker, stickerSections } from '../domain/stickerChoices';
+import { shownSections, stickerSections } from '../domain/stickerChoices';
+import { loadStickerGroupPrefs } from '../services/placeStickerGroupRepository';
+import FittedSticker from './FittedSticker';
 import { loadStickerFavorites, saveStickerFavorites } from '../services/placeStickerFavoriteRepository';
 import type { PlaceRef } from '../types/course';
 
 interface PingStickerPickerProps {
   place: PlaceRef;
-  kind: PlaceKind;
+  /** The picked sticker; none yet when the place's own is in a hidden group. */
+  kind: PlaceKind | null;
   onPick(kind: PlaceKind): void;
-}
-
-/**
- * A sticker drawn whole in its square (`fitSticker`): never spilling into its
- * neighbours. The thin white cut line sits on the unscaled box, so it is the
- * same width whatever the sticker's own scale.
- */
-function FittedSticker({ kind }: { kind: PlaceKind }) {
-  const url = poiStickerUrl(kind);
-  const fit = fitSticker(kind);
-  return (
-    <span className="ping-stickers__art" aria-hidden>
-      {url && (
-        <img
-          src={url}
-          alt=""
-          draggable={false}
-          decoding="async"
-          style={{ '--fit-scale': fit.scale, '--fit-x': `${fit.x * 100}%`, '--fit-y': `${fit.y * 100}%` } as CSSProperties}
-        />
-      )}
-    </span>
-  );
 }
 
 /** The chips' filter: every group, the starred stickers, or one group (by its label). */
@@ -50,11 +29,13 @@ const same = (a: Filter, b: Filter) => ('group' in a && 'group' in b ? a.group =
  * picked are greyed out with no tile; the picked one is in colour on a pale one.
  */
 export default function PingStickerPicker({ place, kind, onPick }: PingStickerPickerProps) {
-  const sections = useMemo(stickerSections, []);
+  // In the order set in 내 스티커함, without the groups hidden there.
+  const sections = useMemo(() => shownSections(stickerSections(), loadStickerGroupPrefs()), []);
   const [filter, setFilter] = useState<Filter>(ALL);
   const [favorites, setFavorites] = useState(loadStickerFavorites);
-  const starred = favorites.includes(kind);
+  const starred = !!kind && favorites.includes(kind);
   const toggleStar = () => {
+    if (!kind) return;
     const next = starred ? favorites.filter((k) => k !== kind) : [...favorites, kind];
     setFavorites(next);
     saveStickerFavorites(next);
@@ -70,7 +51,15 @@ export default function PingStickerPicker({ place, kind, onPick }: PingStickerPi
   const chip = (label: string, value: Filter, face: ReactNode) => {
     const on = same(filter, value);
     return (
-      <button key={label} type="button" className={`ping-stickers__chip ${on ? 'is-on' : ''}`} aria-pressed={on} aria-label={label} title={label} onClick={() => setFilter(value)}>
+      <button
+        key={label}
+        type="button"
+        className={`ping-stickers__chip ${on ? 'is-on' : ''}`}
+        aria-pressed={on}
+        aria-label={label}
+        title={label}
+        onClick={() => setFilter(value)}
+      >
         {face}
       </button>
     );
@@ -80,23 +69,30 @@ export default function PingStickerPicker({ place, kind, onPick }: PingStickerPi
     <div className="ping-stickers">
       <div className="ping-stickers__preview">
         <span className="ping-stickers__big">
-          <FittedSticker kind={kind} />
-          <button
-            type="button"
-            className={`ping-stickers__star ${starred ? 'is-on' : ''}`}
-            aria-label={starred ? '즐겨찾기에서 빼기' : '즐겨찾기에 담기'}
-            aria-pressed={starred}
-            onClick={toggleStar}
-          >
-            {/* Thinner while it is only an outline; the filled star keeps the full line. */}
-            <Star size={22} strokeWidth={starred ? 2.2 : 1.6} aria-hidden />
-          </button>
+          {kind ? (
+            <>
+              <FittedSticker kind={kind} />
+              <button
+                type="button"
+                className={`ping-stickers__star ${starred ? 'is-on' : ''}`}
+                aria-label={starred ? '즐겨찾기에서 빼기' : '즐겨찾기에 담기'}
+                aria-pressed={starred}
+                onClick={toggleStar}
+              >
+                {/* Thinner while it is only an outline; the filled star keeps the full line. */}
+                <Star size={22} strokeWidth={starred ? 2.2 : 1.6} aria-hidden />
+              </button>
+            </>
+          ) : (
+            // Its own sticker's group is hidden: nothing picked until one is chosen below.
+            <span className="ping-stickers__none" aria-label="스티커를 골라 주세요" />
+          )}
         </span>
         <span className="ping-stickers__name">{place.name}</span>
       </div>
       <div className="ping-stickers__chips" data-swipe-keep role="group" aria-label="스티커 분류">
         {chip('전체', ALL, <span className="ping-stickers__all">ALL</span>)}
-        {chip('즐겨찾기', FAV, <Star className="ping-stickers__fav" size={22} strokeWidth={2.2} aria-hidden />)}
+        {chip('즐겨찾기', FAV, <Star className="ping-stickers__fav" size={22} strokeWidth={1.6} aria-hidden />)}
         {sections.map((section) => chip(section.label, { group: section.label }, <FittedSticker kind={section.cover} />))}
       </div>
       {/* Keyed by the filter: a new filter starts at the top of its list. */}

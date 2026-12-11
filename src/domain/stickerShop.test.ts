@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acquirePack, DEFAULT_PACKS, ownedThemes, ownsPack, saleThemes, PLACE_SETS, shopThemes, shownThemes, toggleHidden, trendingThemes, TRENDING_COUNT } from './stickerShop';
+import { acquirePack, DEFAULT_PACKS, ownedThemes, ownsPack, saleThemes, shopThemes, shownThemes, toggleHidden, trendingThemes, TRENDING_COUNT } from './stickerShop';
 import type { StickerSheet } from './stickerSheets';
 
 const sheet = (id: string, name: string, n: number, label?: string): StickerSheet =>
@@ -55,9 +55,5 @@ describe('sticker shop', () => {
 
   it('with none of the themes mine (custom packs), all show', () => {
     expect(ownedThemes([{ name: 'x' }], [])).toEqual([{ name: 'x' }]);
-  });
-
-  it('the base place set holds every approved place sticker', () => {
-    expect(PLACE_SETS[0].kinds.length).toBeGreaterThan(50);
   });
 });

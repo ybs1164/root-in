@@ -93,3 +93,41 @@ export function fitSticker(kind: PlaceKind): { scale: number; x: number; y: numb
   const shrink = Math.min(1, (48 * STICKER_FILL) / side);
   return { scale: artScale * shrink, x: (-(left + right) / 2 / 48) * shrink, y: (-(top + bottom) / 2 / 48) * shrink };
 }
+
+/**
+ * The groups in the order I put them in 내 스티커함 (groups I never moved keep
+ * their place after the ones I did, in the file's order). The stickers inside
+ * a group keep the file's order.
+ */
+export function arrangeSections(sections: readonly StickerSection[], order: readonly string[]): StickerSection[] {
+  const at = (s: StickerSection) => {
+    const i = order.indexOf(s.label);
+    return i < 0 ? order.length : i;
+  };
+  return sections
+    .map((s, i) => ({ s, i }))
+    .sort((a, b) => at(a.s) - at(b.s) || a.i - b.i)
+    .map(({ s }) => s);
+}
+
+/** The groups 스티커 선택 shows: arranged, without the hidden ones — never none. */
+export function shownSections(sections: readonly StickerSection[], prefs: { order: readonly string[]; hidden: readonly string[] }): StickerSection[] {
+  const arranged = arrangeSections(sections, prefs.order);
+  const shown = arranged.filter((s) => !prefs.hidden.includes(s.label));
+  return shown.length ? shown : arranged.slice(0, 1);
+}
+
+/** The group a sticker sits in (each sticker is in exactly one). */
+export function groupOf(kind: PlaceKind, sections: readonly StickerSection[] = SECTIONS): StickerSection | undefined {
+  return sections.find((s) => s.kinds.includes(kind));
+}
+
+/**
+ * The sticker 스티커 선택 starts on: the place's own (`startSticker`) — none
+ * when its group is hidden in 내 스티커함, so it starts unpicked.
+ */
+export function firstSticker(place: PlaceRef, pinPlace: PlaceRef | undefined, hidden: readonly string[]): PlaceKind | null {
+  const kind = startSticker(place, pinPlace);
+  const group = groupOf(kind);
+  return group && hidden.includes(group.label) ? null : kind;
+}
