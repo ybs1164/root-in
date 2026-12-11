@@ -52,7 +52,7 @@ function layerColour(layer: MapLayerSpec): string | maplibregl.ExpressionSpecifi
 /** Matches the area names' fade (.map-area-label transition). */
 const TINT_FADE_MS = 250;
 const FOCUS_ZOOM = 15;
-/** The main map's fixed tilt, in degrees (MapLibre only; Kakao maps are flat). */
+/** The main map's tilt when it opens, in degrees (MapLibre only; Kakao maps are flat). */
 const MAP_PITCH = 40;
 
 export class MapLibreCourseMap implements CourseMap {
@@ -88,17 +88,11 @@ export class MapLibreCourseMap implements CourseMap {
       },
       center: options.center,
       zoom: 12,
-      // Seen from a slight angle, as TODAY's and the groups' little maps are
-      // (2026-12-11), fixed: the user neither tilts nor turns it.
+      // Opens seen from a slight angle, as TODAY's and the groups' little maps
+      // are (2026-12-11); the user can still tilt and turn it by hand.
       pitch: MAP_PITCH,
-      minPitch: MAP_PITCH,
-      maxPitch: MAP_PITCH,
-      dragRotate: false,
-      pitchWithRotate: false,
-      touchPitch: false,
       attributionControl: false,
     });
-    this.map.touchZoomRotate.disableRotation();
     // MapLibre's own size watch skips the first report it gets, taking it for
     // the size it started at. On an iPhone opening the app, the web view can
     // still be settling when the map is made: the size that settles is that
