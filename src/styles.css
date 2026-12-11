@@ -2438,16 +2438,18 @@ button:disabled {
   }
 }
 
-/* Tucked down, the band's surroundings bring it back up: edge to edge,
-   from 40px above the band to the bottom of the screen (an invisible button
-   over it, outside the sheet's moving box so it stays put). */
+/* Tucked down, the 40px above the row of themes brings the pack back up:
+   edge to edge (an invisible button, outside the sheet's moving box so it
+   stays put). */
 .sticker-sheets__catch {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* Down to the top of the row of themes, not over it: that row still scrolls
+     sideways and its squares are pressed straight (StickerSheets raises the pack). */
+  bottom: calc(66px + var(--safe-bottom) + 22px);
   z-index: 1;
-  height: calc(66px + 40px + var(--safe-bottom) + 22px);
+  height: 40px;
   padding: 0;
   border: 0;
   background: none;
@@ -2541,6 +2543,25 @@ button:disabled {
   scale: 0.92;
 }
 
+/* The settings at the end of the squares: just the icon, no tile. */
+.sticker-sheets .sticker-sheets__mine {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--icon);
+  --icon-ink: var(--icon);
+  touch-action: manipulation;
+}
+
+.sticker-sheets__mine:active {
+  scale: 0.92;
+}
+
 .sticker-sheets .sticker-sheets__shop {
   background: var(--surface-2);
   color: var(--icon);
@@ -2616,6 +2637,786 @@ button:disabled {
   flex: 1;
   align-content: center;
   padding: 0 0 56px;
+}
+
+/* 시안 B (문구점 진열대): banners, shelves, every pack; a pack or set opens as a bottom sheet. */
+.sticker-shop__head {
+  position: relative;
+  margin-top: 10px;
+}
+
+/* The title sits in the middle of the screen, whatever the buttons beside it. */
+.sticker-shop__head h2 {
+  position: absolute;
+  left: 60px;
+  right: 60px;
+  font-size: 30px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.sticker-shop__head .sticker-shop__title-ko {
+  font-family: inherit;
+  font-size: 20px;
+  letter-spacing: 0;
+}
+
+.sticker-shop .sticker-shop__bag {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--icon);
+  --icon-ink: var(--icon);
+}
+
+.sticker-shop__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 24px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sticker-shop button {
+  font: inherit;
+  color: inherit;
+}
+
+/* A pack printed small: the band and stickers of the tool's sheet, scaled by --sheet-w. */
+.shop-pack {
+  display: flex;
+  flex-direction: column;
+  width: var(--sheet-w);
+  border-radius: 10px;
+  box-shadow: 0 3px 10px var(--polaroid-shadow);
+  pointer-events: none;
+}
+
+.shop-pack .sticker-pack__band {
+  padding: 0 calc(var(--sheet-w) * 0.05);
+}
+
+.shop-pack__body {
+  position: relative;
+  display: block;
+  aspect-ratio: 1 / 0.9;
+  border-radius: 0 0 10px 10px;
+  background: var(--sticker-sheet);
+}
+
+.shop-pack__slot {
+  position: absolute;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  container-type: inline-size;
+}
+
+.shop-pack__slot img {
+  --edge: max(0.6px, 2cqw);
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  filter: drop-shadow(var(--edge) 0 0 var(--sticker-edge)) drop-shadow(calc(var(--edge) * -1) 0 0 var(--sticker-edge))
+    drop-shadow(0 var(--edge) 0 var(--sticker-edge)) drop-shadow(0 calc(var(--edge) * -1) 0 var(--sticker-edge))
+    drop-shadow(0 1px 1.5px var(--sticker-shadow));
+}
+
+/* Banners: one per featured theme in its band colour, swiped sideways. */
+.shop-banners {
+  display: flex;
+  gap: 10px;
+  padding: 14px 16px 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 16px;
+  scrollbar-width: none;
+}
+
+.shop-banners::-webkit-scrollbar,
+.shop-shelf::-webkit-scrollbar {
+  display: none;
+}
+
+.sticker-shop .shop-banner {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 220px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 18px;
+  text-align: left;
+  scroll-snap-align: start;
+}
+
+/* The colour is the face's, so the same face is a banner and a pack page's top. */
+.shop-banner__face {
+  position: absolute;
+  inset: 0;
+  background: var(--pack);
+  color: var(--pack-ink);
+}
+
+/* A pack's own page: its banner, the map to try it on, its packs, and below,
+   standing still, the one button to get or use it. */
+.shop-detail__hero {
+  padding: 14px 16px 0;
+}
+
+.shop-detail__hero .shop-banner {
+  height: 180px;
+}
+
+.shop-detail__bar {
+  display: flex;
+  flex: none;
+  padding: 12px 18px 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-up);
+}
+
+.shop-try__map {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 260px;
+  margin: 0 16px;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--surface-2);
+  touch-action: none;
+}
+
+/* The map is only a picture under the stickers. */
+.shop-try__map .pings {
+  pointer-events: none;
+  width: auto;
+  height: 100%;
+  translate: none;
+}
+
+.shop-try__hint {
+  position: absolute;
+  bottom: 12px;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.shop-try__sticker {
+  position: absolute;
+  translate: -50% -50%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  filter: drop-shadow(1.5px 0 0 var(--sticker-edge)) drop-shadow(-1.5px 0 0 var(--sticker-edge))
+    drop-shadow(0 1.5px 0 var(--sticker-edge)) drop-shadow(0 -1.5px 0 var(--sticker-edge))
+    drop-shadow(0 2px 3px var(--sticker-shadow));
+  animation: pop-in 0.22s var(--pop-ease) both;
+}
+
+/* Dragged off the map: it will peel away when let go. */
+.shop-try__sticker.is-leaving {
+  opacity: 0.45;
+}
+
+.sticker-shop .shop-try__reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.sticker-shop .shop-try__reset:disabled {
+  opacity: 0.4;
+}
+
+.shop-try__packs {
+  display: flex;
+  gap: 14px;
+  padding: 16px 18px 18px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 18px;
+  scrollbar-width: none;
+}
+
+.shop-try__packs::-webkit-scrollbar {
+  display: none;
+}
+
+/* These packs are touched: a sticker comes off them with the finger. */
+.shop-try__packs > .shop-pack--live {
+  flex: none;
+  pointer-events: auto;
+  scroll-snap-align: start;
+}
+
+.shop-pack--live .shop-pack__slot {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+/* Its place on the pack while it's carried away. */
+.shop-pack--live .shop-pack__slot.is-taken {
+  opacity: 0.25;
+}
+
+.shop-try__carried {
+  position: fixed;
+  z-index: 3;
+  translate: -50% -50%;
+  scale: 1.08;
+  pointer-events: none;
+  filter: drop-shadow(1.5px 0 0 var(--sticker-edge)) drop-shadow(-1.5px 0 0 var(--sticker-edge))
+    drop-shadow(0 1.5px 0 var(--sticker-edge)) drop-shadow(0 -1.5px 0 var(--sticker-edge))
+    drop-shadow(0 6px 8px var(--sticker-shadow));
+}
+
+/* Ready to take a sticker let go over it. */
+.shop-try__map.is-over {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+.shop-banner__name {
+  position: absolute;
+  left: 20px;
+  top: 22px;
+  font-family: "Bebas Neue", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 44px;
+  line-height: 0.95;
+  letter-spacing: 0.04em;
+}
+
+.shop-banner__line {
+  position: absolute;
+  left: 20px;
+  bottom: 22px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.shop-banner__sticker {
+  position: absolute;
+  object-fit: contain;
+  filter: drop-shadow(1.5px 0 0 var(--sticker-edge)) drop-shadow(-1.5px 0 0 var(--sticker-edge)) drop-shadow(0 1.5px 0 var(--sticker-edge))
+    drop-shadow(0 -1.5px 0 var(--sticker-edge)) drop-shadow(0 2px 3px var(--sticker-shadow));
+}
+
+.shop-banner__sticker--0 {
+  right: 16px;
+  top: 22px;
+  width: 128px;
+  rotate: -8deg;
+}
+
+.shop-banner__sticker--1 {
+  right: 134px;
+  top: 84px;
+  width: 82px;
+  rotate: 10deg;
+}
+
+.shop-banner__sticker--2 {
+  right: 40px;
+  bottom: 10px;
+  width: 72px;
+  rotate: 4deg;
+}
+
+.shop-banners__dots {
+  display: flex;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 0 0;
+}
+
+.shop-banners__dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  transition: width 0.2s;
+}
+
+.shop-banners__dots i.is-on {
+  width: 16px;
+  background: var(--accent);
+}
+
+.shop-section {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 18px 18px 10px;
+}
+
+.shop-section h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.shop-section small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sticker-shop .shop-more {
+  min-height: 32px;
+  margin: -6px -8px -6px 0;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--icon);
+  --icon-ink: var(--icon);
+  font-size: 14px;
+}
+
+/* 장소 스티커 더보기: the set tiles wrapped across the page. */
+.shop-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 14px;
+  padding: 8px 18px;
+}
+
+/* 지금 뜨는 스티커: a ranking, one row per pack theme. */
+.shop-rank {
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+}
+
+.sticker-shop .shop-rank__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 18px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.shop-rank__no {
+  flex: none;
+  width: 22px;
+  color: var(--muted);
+  font-family: "Bebas Neue", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 26px;
+  line-height: 1;
+  text-align: center;
+}
+
+.shop-rank__no.is-top {
+  color: var(--icon);
+}
+
+.shop-rank__own {
+  flex: none;
+  color: var(--icon);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* A shelf: a row that scrolls sideways (not a swipe back). */
+.shop-shelf {
+  display: flex;
+  gap: 12px;
+  padding: 2px 16px 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sticker-shop .shop-shelf__pack,
+.sticker-shop .shop-grid__pack,
+.sticker-shop .shop-place {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.shop-meta,
+.shop-mine__text,
+.shop-banner__line {
+  text-transform: uppercase;
+}
+
+.shop-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 7px 2px 0;
+  font-size: 14px;
+}
+
+.shop-meta small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.shop-meta b {
+  color: var(--icon);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.sticker-shop .shop-place {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 80px;
+  font-size: 13px;
+}
+
+.shop-place small {
+  min-height: 14px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.shop-place__box {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 18px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.shop-place.is-soon .shop-place__box {
+  background: none;
+  outline: 2px dashed var(--accent-soft);
+  outline-offset: -2px;
+}
+
+.shop-place__box--small {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+}
+
+.shop-place__face {
+  display: block;
+  width: 72%;
+  aspect-ratio: 1;
+}
+
+.shop-place__face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Every pack, two across; a theme with more than one pack shows its others stacked behind. */
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 150px);
+  justify-content: space-evenly;
+  row-gap: 18px;
+  padding: 4px 8px;
+}
+
+.shop-grid__stack {
+  position: relative;
+  display: block;
+  isolation: isolate;
+}
+
+.shop-grid__stack.is-many::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 10px;
+  background: var(--pack);
+  opacity: 0.35;
+  transform: translate(6px, -6px) rotate(3deg);
+}
+
+.shop-badge {
+  position: absolute;
+  right: 6px;
+  top: calc(150px * 0.25 + 6px);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 11px;
+}
+
+/* 내 스티커함 */
+.shop-mine {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shop-mine li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 68px;
+  padding: 8px 18px;
+  background: var(--bg);
+}
+
+/* Pack rows: the row on top, its packs open below it. */
+.shop-mine--packs li {
+  display: block;
+  height: auto;
+  padding: 0;
+}
+
+.shop-mine__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 68px;
+  padding: 8px 18px;
+}
+
+.sticker-shop .shop-mine__open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.shop-mine__packs {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 6px;
+  padding: 4px 18px 10px 62px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.shop-mine__packs::-webkit-scrollbar {
+  display: none;
+}
+
+.shop-mine__packs > .shop-pack {
+  flex: none;
+  margin-top: 8px;
+}
+
+/* Rows make way for the dragged one; the dragged one follows the finger. */
+.shop-mine.is-sorting li {
+  transition: translate 0.18s ease;
+}
+
+.shop-mine.is-sorting li.is-lifted {
+  position: relative;
+  z-index: 1;
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  transition: none;
+}
+
+.sticker-shop .shop-mine__grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 44px;
+  margin-left: -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  --icon-ink: var(--muted);
+  cursor: grab;
+  touch-action: none;
+}
+
+/* A pack's name in the display face the shop's title uses. */
+.shop-mine__name {
+  font-family: "Bebas Neue", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 23px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+/* Just pale words: the row's grip and name carry the weight. */
+.sticker-shop .shop-mine__hide {
+  flex: none;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.sticker-shop .shop-mine__hide:disabled {
+  opacity: 0.4;
+}
+
+.shop-mine__empty {
+  margin: 0;
+  padding: 20px 18px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* 내 팩 / 숨긴 팩, at the right of the 스티커 팩 heading. */
+.shop-tabs {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.sticker-shop .shop-tabs button {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sticker-shop .shop-tabs button.is-on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+
+.shop-mine__square {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--pack);
+}
+
+.shop-mine__square img {
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+}
+
+.shop-mine__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.shop-mine__text small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.shop-radio {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0 11px;
+  border: 2px solid var(--accent-soft);
+  border-radius: 50%;
+}
+
+.shop-radio.is-on {
+  border: 7px solid var(--accent);
+}
+
+/* The bottom sheet for a pack or a place set. */
+.shop-sheet__note {
+  margin: 4px 0 0;
+  padding: 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.shop-sheet__packs {
+  display: flex;
+  gap: 14px;
+  padding: 16px 18px 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 18px;
+  scrollbar-width: none;
+}
+
+.shop-sheet__packs > .shop-pack {
+  flex: none;
+  scroll-snap-align: start;
+}
+
+.shop-sheet__kinds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 6px;
+  min-height: 0;
+  margin-top: 12px;
+  padding: 0 18px 4px;
+  overflow-y: auto;
+}
+
+.shop-sheet__kinds .shop-place__face {
+  width: 100%;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.sticker-shop .shop-btn {
+  display: inline-flex;
+  flex: 1.6;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent-icon);
+  --icon-ink: var(--on-accent-icon);
+  box-shadow: var(--round-btn-shadow-accent);
+  font-size: 16px;
+}
+
+.sticker-shop .shop-btn:disabled {
+  opacity: 0.6;
+}
+
+.sticker-shop .shop-btn--ghost {
+  flex: 1;
+  background: var(--surface);
+  color: var(--icon);
+  --icon-ink: var(--icon);
+  box-shadow: var(--round-btn-shadow);
 }
 
 .sticker-sheets.is-peek .sticker-sheet {
@@ -2778,6 +3579,69 @@ button:disabled {
 
 .sticker-sheets__step:disabled {
   visibility: hidden;
+}
+
+/* The pack's star, out by its top right corner (over the > arrow): fills in once starred. */
+.sticker-sheets .sticker-sheet__star {
+  position: absolute;
+  top: 2px;
+  right: -48px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  --icon-ink: var(--muted);
+  touch-action: manipulation;
+}
+
+.sticker-sheets .sticker-sheet__star.is-on {
+  color: var(--star);
+  --icon-ink: var(--star);
+}
+
+.sticker-sheet__star.is-on svg {
+  animation: pop-in 0.26s var(--pop-ease) both;
+}
+
+.sticker-sheets.is-peek .sticker-sheet__star {
+  visibility: hidden;
+}
+
+/* The starred packs' square: a star on a pale tile, gold once it's the one in use. */
+.sticker-sheets .sticker-sheets__fav {
+  background: var(--surface-2);
+  color: var(--muted);
+  --icon-ink: var(--muted);
+}
+
+.sticker-sheets .sticker-sheets__fav.is-on {
+  color: var(--star);
+  --icon-ink: var(--star);
+}
+
+.sticker-sheets__fav.is-on svg {
+  fill: currentColor;
+}
+
+.sticker-list__rows--empty {
+  display: grid;
+  place-items: center;
+}
+
+.sticker-list__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.sticker-list__empty svg {
+  vertical-align: -2px;
 }
 
 .sticker-sheet__body {
