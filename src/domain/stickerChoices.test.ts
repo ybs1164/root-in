@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { APPROVED_POI_STICKERS } from './poiStickerKinds';
-import { startSticker, stickerSections } from './stickerChoices';
+import { stickerBounds } from './poiAppearance';
+import { fitSticker, startSticker, stickerSections } from './stickerChoices';
 
 const place = { id: 'p', name: '카페', center: [127, 37.5] as [number, number] };
 
@@ -21,5 +22,22 @@ describe('startSticker', () => {
     expect(startSticker({ ...place, kind: 'cafe' })).toBe('cafe');
     expect(startSticker(place, { ...place, kind: 'bakery' })).toBe('bakery');
     expect(startSticker(place)).toBe('building');
+  });
+});
+
+describe('fitSticker', () => {
+  it('keeps every sticker inside its cell, centred', () => {
+    for (const kind of stickerSections().flatMap((s) => s.kinds)) {
+      const fit = fitSticker(kind);
+      const [l, t, r, b] = stickerBounds(kind);
+      const shrink = Math.min(1, (48 * 0.86) / Math.max(r - l, b - t));
+      // The outline, shrunk and moved, as shares of the cell around its centre.
+      const box = [l, t, r, b].map((v) => (v / 48) * shrink);
+      expect(box[0] + fit.x).toBeGreaterThanOrEqual(-0.5);
+      expect(box[2] + fit.x).toBeLessThanOrEqual(0.5);
+      expect(box[1] + fit.y).toBeGreaterThanOrEqual(-0.5);
+      expect(box[3] + fit.y).toBeLessThanOrEqual(0.5);
+      expect(Math.abs((box[0] + box[2]) / 2 + fit.x)).toBeLessThan(1e-9);
+    }
   });
 });

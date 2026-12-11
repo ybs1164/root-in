@@ -1,8 +1,8 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { poiStickerUrl } from '../domain/poiAppearance';
 import type { PlaceKind } from '../domain/placeKinds';
-import { stickerSections } from '../domain/stickerChoices';
+import { fitSticker, stickerSections } from '../domain/stickerChoices';
 import type { PlaceRef } from '../types/course';
-import PlaceSticker from './PlaceSticker';
 
 interface PingStickerPickerProps {
   place: PlaceRef;
@@ -11,41 +11,61 @@ interface PingStickerPickerProps {
 }
 
 /**
+ * A sticker drawn whole in its square (`fitSticker`): never spilling into its
+ * neighbours. The thin white cut line sits on the unscaled box, so it is the
+ * same width whatever the sticker's own scale.
+ */
+function FittedSticker({ kind }: { kind: PlaceKind }) {
+  const url = poiStickerUrl(kind);
+  const fit = fitSticker(kind);
+  return (
+    <span className="ping-stickers__art" aria-hidden>
+      {url && (
+        <img
+          src={url}
+          alt=""
+          draggable={false}
+          decoding="async"
+          style={{ '--fit-scale': fit.scale, '--fit-x': `${fit.x * 100}%`, '--fit-y': `${fit.y * 100}%` } as CSSProperties}
+        />
+      )}
+    </span>
+  );
+}
+
+/**
  * 스티커 선택's body: the place as it will look (its sticker, big, over its
- * name), then every place sticker by group to pick another. The chips only
- * scroll the grid to their group (as the category icon picker), nothing is
- * filtered out.
+ * name), then the place stickers to pick another. The chips filter the list:
+ * 전체 (to start with) shows every group under its name, a group only its own.
  */
 export default function PingStickerPicker({ place, kind, onPick }: PingStickerPickerProps) {
   const sections = useMemo(stickerSections, []);
-  const gridRef = useRef<HTMLDivElement | null>(null);
-  const jump = (index: number) => {
-    const grid = gridRef.current;
-    const head = grid?.querySelector<HTMLElement>(`[data-section="${index}"]`);
-    if (grid && head) grid.scrollTo({ top: head.offsetTop - grid.offsetTop, behavior: 'smooth' });
-  };
+  // null = 전체.
+  const [only, setOnly] = useState<string | null>(null);
+  const shown = only ? sections.filter((s) => s.label === only) : sections;
+  const chip = (label: string, value: string | null) => (
+    <button key={label} type="button" className={`ping-stickers__chip ${only === value ? 'is-on' : ''}`} aria-pressed={only === value} onClick={() => setOnly(value)}>
+      {label}
+    </button>
+  );
 
   return (
     <div className="ping-stickers">
       <div className="ping-stickers__preview">
         <span className="ping-stickers__big">
-          <PlaceSticker place={{ ...place, kind }} />
+          <FittedSticker kind={kind} />
         </span>
         <span className="ping-stickers__name">{place.name}</span>
       </div>
-      <div className="ping-stickers__chips" data-swipe-keep role="group" aria-label="스티커 묶음">
-        {sections.map((section, index) => (
-          <button key={section.label} type="button" className={`ping-stickers__chip ${section.kinds.includes(kind) ? 'is-on' : ''}`} onClick={() => jump(index)}>
-            {section.label}
-          </button>
-        ))}
+      <div className="ping-stickers__chips" data-swipe-keep role="group" aria-label="스티커 분류">
+        {chip('전체', null)}
+        {sections.map((section) => chip(section.label, section.label))}
       </div>
-      <div className="ping-stickers__grid" ref={gridRef} role="radiogroup" aria-label="장소 스티커">
-        {sections.map((section, index) => (
+      {/* Keyed by the filter: a new filter starts at the top of its list. */}
+      <div key={only ?? 'all'} className="ping-stickers__grid" role="radiogroup" aria-label="장소 스티커">
+        {shown.map((section) => (
           <section key={section.label} className="ping-stickers__section">
-            <h4 className="ping-stickers__head" data-section={index}>
-              {section.label}
-            </h4>
+            {!only && <h4 className="ping-stickers__head">{section.label}</h4>}
             <div className="ping-stickers__row">
               {section.kinds.map((k) => (
                 <button
@@ -57,7 +77,7 @@ export default function PingStickerPicker({ place, kind, onPick }: PingStickerPi
                   className={`ping-stickers__opt ${k === kind ? 'is-on' : ''}`}
                   onClick={() => onPick(k)}
                 >
-                  <PlaceSticker place={{ ...place, kind: k }} />
+                  <FittedSticker kind={k} />
                 </button>
               ))}
             </div>
