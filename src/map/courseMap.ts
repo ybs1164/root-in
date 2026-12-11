@@ -1,10 +1,11 @@
-import { pinPlaceLook, poiAppearance } from '../domain/poiAppearance';
+import { pinPlaceLook, poiAppearance, poiStickerUrl } from '../domain/poiAppearance';
 import type { AreaLabel, AreaShapes } from '../domain/adminAreas';
 import type { MapViewport } from '../domain/districtMap';
 import type { PlaceRef } from '../types/course';
 import { pinGlyphSvg } from '../lib/pinGlyphs';
 import { HEART_PATH, ROUND_BOX, STAR_PATH } from '../lib/pingPaths';
 import type { PingLook } from '../domain/dayPings';
+import type { StageMark } from '../domain/stageMarks';
 
 /** A group ping's long-pressed shape other than the pin, centred on its spot (TODAY's outlines). */
 function roundShapeSvg(shape: 'dot' | 'star' | 'heart'): string {
@@ -34,6 +35,13 @@ export interface CourseMap {
   setPins(pins: PinMarker[]): void;
   /** Public places visible at neighborhood scale, below saved pins. */
   setNearbyPlaces(places: PlaceRef[]): void;
+  /**
+   * The steps' marks: area names and my pings' stickers; [] clears them.
+   * `onSpot`: a sticker was tapped. `sizedAtMpp`: the meters per pixel the
+   * marks were laid out at — the stickers grow and shrink with the map from
+   * there (`--stage-grow`), at most `growMax` times.
+   */
+  setStageMarks(marks: StageMark[], onSpot?: (mark: StageMark) => void, sizedAtMpp?: number, growMax?: number): void;
   /** We Now: a group's pings (dots, each member's latest as their face); [] clears them. Not tappable. */
   setGroupPings(marks: GroupPingMark[]): void;
   /** A faint dashed line (e.g. "이 카테고리 잇기"); not a saved course. */
@@ -64,8 +72,22 @@ export interface CourseMap {
    * is — or `dropPx` below the middle (a card standing over it needs the room).
    */
   centerOn(center: [number, number], dropPx?: number): void;
+  /**
+   * After `centerOn` with a drop (a card over the place), the user's zooming
+   * stays on the place; this ends that once the card is closed.
+   */
+  releaseAnchor(): void;
   /** Turns one-finger / mouse dragging of the map on or off (off while a route is drawn over pins). */
   setPanEnabled(enabled: boolean): void;
+  /** Turns the user's own zooming (pinch, wheel, double tap) on or off; moves the app makes still zoom. */
+  setZoomEnabled(enabled: boolean): void;
+  /**
+   * Holds the user's zooming out to at most `outBy` times farther out than
+   * the map is now (1: not at all); null lets go. The app's own moves let go of it.
+   */
+  holdZoomOut(outBy: number | null): void;
+  /** The place under a point on the page (client pixels); null off the map. */
+  lonLatAt(clientX: number, clientY: number): [number, number] | null;
   getCenter(): [number, number];
   /** Call after the container changes size (e.g. sheet resize, rotation). */
   resize(): void;
@@ -150,6 +172,46 @@ export function createMarkerElement(label: string, variant: 'stop', onClick?: ()
   } else {
     el.tabIndex = -1;
   }
+  return el;
+}
+
+/** A mark on the map's steps (domain/stageMarks.ts); stickers take taps, names go through to the map. */
+export function createStageMarkElement(mark: StageMark, onSpot?: (mark: StageMark) => void): HTMLElement {
+  const el = document.createElement('div');
+  el.className = `map-stage-mark map-stage-mark--${mark.kind}`;
+  const tapTarget = () => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'map-stage-mark__tap';
+    button.setAttribute('aria-label', mark.ping?.name ?? mark.label);
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      onSpot?.(mark);
+    });
+    return button;
+  };
+  if (mark.kind === 'sort') {
+    const sticker = poiStickerUrl(mark.placeKind);
+    if (sticker) {
+      const image = document.createElement('img');
+      image.alt = '';
+      image.draggable = false;
+      image.decoding = 'async';
+      image.src = sticker;
+      el.append(image);
+    }
+    if (mark.caption) {
+      const caption = document.createElement('span');
+      caption.className = 'map-stage-mark__caption';
+      caption.textContent = mark.caption;
+      el.append(caption);
+    }
+    if (mark.ping) el.append(tapTarget());
+    return el;
+  }
+  const label = document.createElement('span');
+  label.textContent = mark.label;
+  el.append(label);
   return el;
 }
 

@@ -1,6 +1,8 @@
 import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { AreaLabel, AreaShapes } from '../domain/adminAreas';
+import { stageGrow, type StageMark } from '../domain/stageMarks';
+import { metersPerPixel } from '../domain/districtMap';
 import type { PlaceRef } from '../types/course';
 import { colourToken, resolvedColour } from '../lib/cssColour';
 import { onAppVisibility } from '../lib/native';
@@ -12,6 +14,7 @@ import {
   createPinElement,
   createNearbyPlaceElement,
   syncNearbyPlaces,
+  createStageMarkElement,
   syncAreaLabels,
   type CourseMap,
   type CourseMapOptions,
@@ -49,6 +52,9 @@ function layerColour(layer: MapLayerSpec): string | maplibregl.ExpressionSpecifi
 /** Matches the area names' fade (.map-area-label transition). */
 const TINT_FADE_MS = 250;
 const FOCUS_ZOOM = 15;
+/** The main map's tilt when it opens, in degrees (MapLibre only; Kakao maps are flat). */
+const MAP_PITCH = 40;
+
 export class MapLibreCourseMap implements CourseMap {
   readonly provider = 'maplibre' as const;
   private readonly map: MapLibreMap;
@@ -57,6 +63,9 @@ export class MapLibreCourseMap implements CourseMap {
   private meMarker: Marker | null = null;
   private pinMarkers: Marker[] = [];
   private nearbyMarkers = new Map<string, Marker>();
+  private stageMarks: Marker[] = [];
+  private stageMpp: number | null = null;
+  private stageGrowMax: number | undefined;
   private groupMarkers: Marker[] = [];
   private guide: [number, number][] = [];
   private areas: AreaShapes | null = null;
@@ -80,6 +89,9 @@ export class MapLibreCourseMap implements CourseMap {
       },
       center: options.center,
       zoom: 12,
+      // Opens seen from a slight angle, as TODAY's and the groups' little maps
+      // are (2026-12-11); the user can still tilt and turn it by hand.
+      pitch: MAP_PITCH,
       attributionControl: false,
     });
     // MapLibre's own size watch skips the first report it gets, taking it for
@@ -107,8 +119,10 @@ export class MapLibreCourseMap implements CourseMap {
       // Turned, the bounds are the box around the rotated screen; report the
       // pixel width of that box so meters per pixel (and with it the area
       // gaps, sized in pixels) stay true.
-      const turn = (this.map.getBearing() * Math.PI) / 180;
-      const widthPx = container.clientWidth * Math.abs(Math.cos(turn)) + container.clientHeight * Math.abs(Math.sin(turn));
+      // Tilted (MAP_PITCH), the far side spans more than the near: report the
+      // width the bounds would have at the scale in the middle of the screen,
+      // so meters per pixel (and the area gaps, sized in pixels) hold there.
+      const widthPx = (b.getEast() - b.getWest()) / (360 / (512 * 2 ** this.map.getZoom()));
       options.onViewportChange?.({
         bounds: { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() },
         widthPx,
@@ -121,6 +135,7 @@ export class MapLibreCourseMap implements CourseMap {
       this.ready = true;
     });
     this.map.on('moveend', emitViewport);
+    this.map.on('zoom', () => this.growStageMarks());
     this.map.on('move', () => {
       if (!options.onMove) return;
       const c = this.map.getCenter();
@@ -143,7 +158,11 @@ export class MapLibreCourseMap implements CourseMap {
         if (layer.type === 'line') this.map.addLayer({
           id: layer.id, type: 'line', source: layer.source,
           layout: { 'line-cap': 'round', 'line-join': 'round' },
-          paint: { 'line-color': layerColour(layer), 'line-width': ['get', 'width'] },
+          paint: {
+            'line-color': layerColour(layer), 'line-width': ['get', 'width'],
+            // The seams go with the tint they divide.
+            ...(layer.id === 'area-seams' ? { 'line-opacity': this.tintShown ? 1 : 0, 'line-opacity-transition': fade } : {}),
+          },
         });
         else this.map.addLayer({
           id: layer.id, type: 'fill', source: layer.source,
@@ -194,6 +213,7 @@ export class MapLibreCourseMap implements CourseMap {
     for (const id of ['area-parts', 'area-shadow'] as const) {
       if (this.map.getLayer(id)) this.map.setPaintProperty(id, 'fill-opacity', shown ? fillOpacity(id) : 0);
     }
+    if (this.map.getLayer('area-seams')) this.map.setPaintProperty('area-seams', 'line-opacity', shown ? 1 : 0);
   }
 
   setAreaMap(shapes: AreaShapes | null): void {
@@ -220,6 +240,29 @@ export class MapLibreCourseMap implements CourseMap {
       move: (marker, label) => marker.setLngLat(label.at),
       remove: (marker) => marker.remove(),
     });
+  }
+
+  setStageMarks(marks: StageMark[], onSpot?: (mark: StageMark) => void, sizedAtMpp?: number, growMax?: number): void {
+    this.stageMpp = sizedAtMpp ?? null;
+    this.stageGrowMax = growMax;
+    this.growStageMarks();
+    this.stageMarks.forEach((m) => m.remove());
+    this.stageMarks = marks.map((mark) =>
+      new maplibregl.Marker({ element: createStageMarkElement(mark, onSpot), anchor: 'center' }).setLngLat(mark.center).addTo(this.map));
+  }
+
+  /** B's stickers keep their size on the land: scaled by how far the map zoomed from where they were laid out. */
+  private growStageMarks(): void {
+    const box = this.map.getContainer();
+    if (!this.stageMpp) {
+      box.style.removeProperty('--stage-grow');
+      return;
+    }
+    const b = this.map.getBounds();
+    // At the middle of the screen, as the viewport reports it (the map is tilted).
+    const widthPx = (b.getEast() - b.getWest()) / (360 / (512 * 2 ** this.map.getZoom()));
+    const mpp = metersPerPixel({ bounds: { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, widthPx });
+    box.style.setProperty('--stage-grow', String(stageGrow(this.stageMpp, mpp, this.stageGrowMax)));
   }
 
   setNearbyPlaces(places: PlaceRef[]): void {
@@ -256,6 +299,7 @@ export class MapLibreCourseMap implements CourseMap {
 
   fitPoints(points: [number, number][], padding: MapPadding, glideMs = GLIDE_MS): Promise<void> {
     if (points.length === 0) return Promise.resolve();
+    this.releaseAnchor();
     if (points.length === 1) {
       this.focus(points[0], padding, glideMs === GLIDE_MS ? FOCUS_MS : glideMs);
       return this.moveSettled();
@@ -264,7 +308,7 @@ export class MapLibreCourseMap implements CourseMap {
     points.forEach((p) => bounds.extend(p));
     // Slow enough to read as a glide, gently eased in and out. A plain ease, not the default fly's
     // zoom-out-and-back arc, which on a short hop reads as a lurch.
-    this.map.fitBounds(bounds, { padding, maxZoom: 16, linear: true, easing: easeInOutSine, duration: this.duration(glideMs) });
+    this.map.fitBounds(bounds, { padding, maxZoom: 17, linear: true, easing: easeInOutSine, duration: this.duration(glideMs) });
     return this.moveSettled();
   }
 
@@ -319,6 +363,7 @@ export class MapLibreCourseMap implements CourseMap {
   }
 
   focus(center: [number, number], padding?: MapPadding, glideMs = FOCUS_MS): void {
+    this.releaseAnchor();
     // `offset`, not `padding`: easeTo's padding sticks to the map and would
     // be added to the next fitBounds padding, making the course unfittable.
     const offset: [number, number] = padding
@@ -343,8 +388,60 @@ export class MapLibreCourseMap implements CourseMap {
     else this.map.dragPan.disable();
   }
 
+  setZoomEnabled(enabled: boolean): void {
+    const handlers = [this.map.scrollZoom, this.map.touchZoomRotate, this.map.doubleClickZoom, this.map.boxZoom, this.map.keyboard];
+    for (const handler of handlers) {
+      if (enabled) handler.enable();
+      else handler.disable();
+    }
+    if (enabled) this.setAnchored(this.anchored);
+  }
+
+  holdZoomOut(outBy: number | null): void {
+    this.map.setMinZoom(outBy == null ? null : this.map.getZoom() - Math.log2(Math.max(outBy, 1)));
+  }
+
+  lonLatAt(clientX: number, clientY: number): [number, number] | null {
+    const rect = this.map.getContainer().getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const at = this.map.unproject([clientX - rect.left, clientY - rect.top]);
+    return [at.lng, at.lat];
+  }
+
   centerOn(center: [number, number], dropPx = 0): void {
-    this.map.easeTo({ center, offset: [0, dropPx], duration: this.duration(400) });
+    if (dropPx <= 0) {
+      this.releaseAnchor();
+      this.map.easeTo({ center, offset: [0, dropPx], duration: this.duration(400) });
+      return;
+    }
+    // A card stands over the place: padding (not an offset) makes the place
+    // the map's centre, and the user's zooming goes around it until the card
+    // closes (releaseAnchor), so the card's tail stays on the place.
+    this.map.easeTo({ center, padding: { top: 2 * dropPx, right: 0, bottom: 0, left: 0 }, duration: this.duration(400) });
+    this.setAnchored(true);
+  }
+
+  releaseAnchor(): void {
+    if (!this.anchored) return;
+    this.setAnchored(false);
+    // Drop the padding without moving the picture: the screen's middle becomes the centre again.
+    const box = this.map.getContainer();
+    const middle = this.map.unproject([box.clientWidth / 2, box.clientHeight / 2]);
+    this.map.jumpTo({ center: middle, padding: { top: 0, right: 0, bottom: 0, left: 0 } });
+  }
+
+  private anchored = false;
+
+  /** Pinches and the wheel zoom around the map's centre (the anchored place) or under the fingers. */
+  private setAnchored(on: boolean): void {
+    this.anchored = on;
+    const options = on ? { around: 'center' as const } : undefined;
+    // enable() ignores its options while already on: off and on again.
+    for (const handler of [this.map.scrollZoom, this.map.touchZoomRotate]) {
+      if (!handler.isEnabled()) continue;
+      handler.disable();
+      handler.enable(options);
+    }
   }
 
   getCenter(): [number, number] {

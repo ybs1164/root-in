@@ -1,4 +1,6 @@
-import type { AreaLabel, AreaShapes } from '../domain/adminAreas';
+import { SEAM_PX, type AreaLabel, type AreaShapes } from '../domain/adminAreas';
+import { stageGrow, type StageMark } from '../domain/stageMarks';
+import { metersPerPixel } from '../domain/districtMap';
 import type { KakaoMapInstance, KakaoMapsNamespace } from '../lib/kakaoSdk';
 import type { PlaceRef } from '../types/course';
 import { colourAlpha, colourToken } from '../lib/cssColour';
@@ -10,6 +12,7 @@ import {
   createPinElement,
   createNearbyPlaceElement,
   syncNearbyPlaces,
+  createStageMarkElement,
   syncAreaLabels,
   type CourseMap,
   type CourseMapOptions,
@@ -23,7 +26,7 @@ import { MAP_LAYERS, SHADOW, TONE_TOKENS, WATER_TOKEN, pickKakaoLand, type MapLa
 type Overlay = { setMap(map: KakaoMapInstance | null): void };
 type KakaoPolygon = InstanceType<KakaoMapsNamespace['Polygon']>;
 type KakaoPolyline = InstanceType<KakaoMapsNamespace['Polyline']>;
-type Fill = { fillColor: string; fillOpacity: number };
+type Fill = { fillColor: string; fillOpacity: number; strokeWeight?: number; strokeColor?: string; strokeOpacity?: number };
 
 /**
  * Stacking of the map's own shapes (all under the overlays: names, pins,
@@ -35,6 +38,8 @@ const KOREA_BOX: [number, number][][] = [[[120, 30], [135, 30], [135, 45], [120,
 type KakaoOverlay = InstanceType<KakaoMapsNamespace['CustomOverlay']>;
 
 const FOCUS_LEVEL = 4;
+/** The SDK's own most zoomed-out level: no limit. */
+const KAKAO_MAX_LEVEL = 14;
 
 export class KakaoCourseMap implements CourseMap {
   readonly provider = 'kakao' as const;
@@ -44,6 +49,9 @@ export class KakaoCourseMap implements CourseMap {
   private me: (Overlay & { setPosition(position: ReturnType<KakaoCourseMap['latLng']>): void }) | null = null;
   private pinOverlays: Overlay[] = [];
   private nearbyOverlays = new Map<string, KakaoOverlay>();
+  private stageOverlays: KakaoOverlay[] = [];
+  private stageMpp: number | null = null;
+  private stageGrowMax: number | undefined;
   private groupOverlays: Overlay[] = [];
   private guide: Overlay | null = null;
   private areas: AreaShapes | null = null;
@@ -53,6 +61,7 @@ export class KakaoCourseMap implements CourseMap {
   private parkPolygons: KakaoPolygon[] = [];
   private roadLines: KakaoPolyline[] = [];
   private shadowPolygons: KakaoPolygon[] = [];
+  private maskPolygons: KakaoPolygon[] = [];
   private tintShown = true;
   private areaLabels = new Map<string, { label: AreaLabel; marker: KakaoOverlay }>();
   private readonly container: HTMLElement;
@@ -81,6 +90,7 @@ export class KakaoCourseMap implements CourseMap {
       });
     };
     maps.event.addListener(this.map, 'idle', emitViewport);
+    maps.event.addListener(this.map, 'zoom_changed', () => this.growStageMarks());
     maps.event.addListener(this.map, 'center_changed', () => {
       if (!options.onMove) return;
       const c = this.map.getCenter();
@@ -122,7 +132,11 @@ export class KakaoCourseMap implements CourseMap {
   private tint(i: number): Fill {
     const tone = this.areas?.partTones?.[i] ?? 0;
     const { colour, alpha } = colourAlpha(TONE_TOKENS[tone] ?? '--map-tint', '#ffd85f', 0.12);
-    return { fillColor: colour, fillOpacity: this.tintShown ? alpha : 0 };
+    // A, B and C: the lines between the touching parts, a fixed width at any zoom (AreaShapes.seams).
+    const seams = this.areas?.seams && this.tintShown
+      ? { strokeWeight: SEAM_PX, strokeColor: this.layerColour('area-seams'), strokeOpacity: 1 }
+      : { strokeWeight: 0, strokeOpacity: 0 };
+    return { fillColor: colour, fillOpacity: this.tintShown ? alpha : 0, ...seams };
   }
 
   /** The soft shadow outside the split 동 (cut to the outside in the worker). */
@@ -141,6 +155,7 @@ export class KakaoCourseMap implements CourseMap {
     this.landPolygons.forEach((o) => o.setOptions({ fillColor: this.layerColour('base-land') }));
     this.parkPolygons.forEach((o) => o.setOptions({ fillColor: this.layerColour('base-parks') }));
     this.roadLines.forEach((o) => o.setOptions({ strokeColor: this.layerColour('base-roads') }));
+    this.maskPolygons.forEach((o) => o.setOptions({ fillColor: this.layerColour('area-mask') }));
     this.recolourTints();
   }
 
@@ -154,7 +169,8 @@ export class KakaoCourseMap implements CourseMap {
     const before = this.areas;
     this.areas = shapes;
     if (!shapes) {
-      [this.areaCover, ...this.partPolygons, ...this.landPolygons, ...this.shadowPolygons, ...this.parkPolygons, ...this.roadLines].forEach((o) => o?.setMap(null));
+      [this.areaCover, ...this.partPolygons, ...this.landPolygons, ...this.shadowPolygons, ...this.parkPolygons, ...this.roadLines, ...this.maskPolygons].forEach((o) => o?.setMap(null));
+      this.maskPolygons = [];
       this.areaCover = null;
       this.partPolygons = [];
       this.landPolygons = [];
@@ -174,6 +190,9 @@ export class KakaoCourseMap implements CourseMap {
       if (!before || before.parts !== shapes.parts) {
         this.shadowPolygons = this.reshape(this.shadowPolygons, shapes.partsDrop ?? [], () => this.shadowFill(), Z['area-shadow']);
         this.partPolygons = this.reshape(this.partPolygons, shapes.parts, (i) => this.tint(i), Z['area-parts']);
+      }
+      if (!before || before.mask !== shapes.mask) {
+        this.maskPolygons = this.reshape(this.maskPolygons, shapes.mask ?? [], () => ({ fillColor: this.layerColour('area-mask'), fillOpacity: 1 }), Z['area-mask']);
       }
     }
     syncAreaLabels(this.areaLabels, shapes?.labels ?? [], {
@@ -224,6 +243,30 @@ export class KakaoCourseMap implements CourseMap {
     });
     existing.slice(list.length).forEach((o) => o.setMap(null));
     return [...existing.slice(0, list.length), ...list.slice(existing.length).map((rings, k) => this.polygon(rings, fill(existing.length + k), zIndex))];
+  }
+
+  setStageMarks(marks: StageMark[], onSpot?: (mark: StageMark) => void, sizedAtMpp?: number, growMax?: number): void {
+    this.stageMpp = sizedAtMpp ?? null;
+    this.stageGrowMax = growMax;
+    this.growStageMarks();
+    this.stageOverlays.forEach((o) => o.setMap(null));
+    this.stageOverlays = marks.map((mark) => new this.maps.CustomOverlay({
+      position: this.latLng(mark.center), content: createStageMarkElement(mark, onSpot),
+      xAnchor: 0.5, yAnchor: 0.5, zIndex: 0, map: this.map,
+    }));
+  }
+
+  /** B's stickers keep their size on the land: scaled by how far the map zoomed from where they were laid out. */
+  private growStageMarks(): void {
+    if (!this.stageMpp) {
+      this.container.style.removeProperty('--stage-grow');
+      return;
+    }
+    const b = this.map.getBounds();
+    const sw = b.getSouthWest();
+    const ne = b.getNorthEast();
+    const mpp = metersPerPixel({ bounds: { west: sw.getLng(), south: sw.getLat(), east: ne.getLng(), north: ne.getLat() }, widthPx: this.container.clientWidth });
+    this.container.style.setProperty('--stage-grow', String(stageGrow(this.stageMpp, mpp, this.stageGrowMax)));
   }
 
   setNearbyPlaces(places: PlaceRef[]): void {
@@ -349,6 +392,25 @@ export class KakaoCourseMap implements CourseMap {
   setPanEnabled(enabled: boolean): void {
     this.map.setDraggable(enabled);
   }
+
+  setZoomEnabled(enabled: boolean): void {
+    this.map.setZoomable(enabled);
+  }
+
+  holdZoomOut(outBy: number | null): void {
+    // Whole levels only: a hair under one more level out doesn't add one.
+    this.map.setMaxLevel(outBy == null ? KAKAO_MAX_LEVEL : this.map.getLevel() + Math.floor(Math.log2(Math.max(outBy, 1)) + 0.05));
+  }
+
+  lonLatAt(clientX: number, clientY: number): [number, number] | null {
+    const rect = this.container.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const at = this.map.getProjection().coordsFromContainerPoint(new this.maps.Point(clientX - rect.left, clientY - rect.top));
+    return [at.getLng(), at.getLat()];
+  }
+
+  /** Kakao zooms under the fingers only: nothing is held (MapLibre's centerOn anchors). */
+  releaseAnchor(): void {}
 
   centerOn(center: [number, number], dropPx = 0): void {
     if (!dropPx) return this.map.panTo(this.latLng(center));

@@ -1,5 +1,5 @@
 import * as clipperNs from 'clipper-lib';
-import { roadWidthPx, type BaseMap, type PolygonRings } from './baseMap';
+import { roadWidthPx, steadyRoadWidthPx, type BaseMap, type PolygonRings } from './baseMap';
 import { smoothClosed } from './curves';
 import { metersPerPixel, type MapViewport, type Ring } from './districtMap';
 
@@ -37,6 +37,8 @@ export const SIMPLIFY_PX = 1.5;
 export const MIN_SHAPE_PX = 12;
 /** Holes in the land smaller than this across (px) are filled: they'd read as noise, not water. */
 export const MIN_POND_PX = 20;
+/** The tiles' outlines are thinned to this (px) before anything else; far below what shows. */
+const PRE_SIMPLIFY_PX = 1;
 /** The smooth curve is sampled about this often (px). */
 const CURVE_STEP_PX = 3;
 // Clipper works on integers: hundredths of a pixel.
@@ -129,11 +131,12 @@ function inPath(p: Pt, path: Pt[]): boolean {
 }
 
 /** The base map shaped for this screen (see `BaseShapes`). */
-export function shapeBaseMap(base: BaseMap, viewport: MapViewport): BaseShapes {
+export function shapeBaseMap(base: BaseMap, viewport: MapViewport, options: { steadyRoads?: boolean } = {}): BaseShapes {
   const mpp = metersPerPixel(viewport);
+  const width = options.steadyRoads ? steadyRoadWidthPx : roadWidthPx;
   const detail = {
     parks: mpp <= 60 ? base.parks : [],
-    roads: mpp <= 30 ? base.roads.map((road) => ({ path: road.path, tier: road.tier, width: roadWidthPx(road.tier, mpp) })).filter((road) => road.width > 0) : [],
+    roads: mpp <= 30 ? base.roads.map((road) => ({ path: road.path, tier: road.tier, width: width(road.tier, mpp) })).filter((road) => road.width > 0) : [],
   };
   const scale = screenScale(viewport);
   // Screen px (y down, as on screen), in Clipper's integer units.
@@ -145,7 +148,11 @@ export function shapeBaseMap(base: BaseMap, viewport: MapViewport): BaseShapes {
   // union keeps them as holes and joins touching pieces (tile seams) into one.
   const clip = new ClipperLib.Clipper();
   for (const polygon of base.land) {
-    const rings = polygon.map((ring) => ring.slice(0, -1).map(toPt));
+    // The tiles carry far more detail than the screen (100k points for a
+    // 시군구, 8 s to shape): thinned to a pixel first (the 3 px close below rounds away finer anyway), the union
+    // and offsets below work on a few percent of that and look the same.
+    const rings = polygon.map((ring) => simplifyClosed(ring.slice(0, -1).map(toPt), PRE_SIMPLIFY_PX * SCALE))
+      .filter((ring) => ring.length >= 3 && acrossPx(ring) >= PRE_SIMPLIFY_PX);
     rings.forEach((ring, i) => {
       if (ClipperLib.Clipper.Orientation(ring) !== (i === 0)) ring.reverse();
     });

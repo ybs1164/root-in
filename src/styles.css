@@ -176,15 +176,22 @@
      Nearly opaque — a river through a 동 still shows faintly. */
   /* 2026-11-11: the banana-milk palette itself (white #ffffff, cream
      #fff7d8, banana #fce89d, yellow #ffd85f, orange #fea200), lightened for a
-     map ground: cream for most 동, then banana and a light apricot; the
+     map ground: cream for most 동, then banana, a riper banana and yolk; the
      water is banana milk (--map-sea). Themes and dark keep tones made from
      their own accent. */
   --map-pastel-0: #fff8e6;
   --map-pastel-1: #fdefbf;
-  --map-pastel-2: #ffe6c4;
+  --map-pastel-2: #fbdc85;
+  --map-pastel-3: #f6c453;
   --map-tone-0: color-mix(in srgb, var(--map-pastel-0) 90%, transparent);
   --map-tone-1: color-mix(in srgb, var(--map-pastel-1) 90%, transparent);
+  /* Two steps deeper than the pastel, in its own hue (each theme picks them):
+     with the base and the pastel, the main map's A, B and C shade their
+     pieces by my pings (heatLevels: none, bottom half, middle, top tenth). */
   --map-tone-2: color-mix(in srgb, var(--map-pastel-2) 90%, transparent);
+  --map-tone-3: color-mix(in srgb, var(--map-pastel-3) 92%, transparent);
+  /* Where there is no land on the main map: the sea, plain white. */
+  --map-open-sea: var(--surface);
   /* The soft shadow under the 동: the ink, kept faint (SHADOW.opacity). */
   --map-drop: color-mix(in srgb, var(--text) 80%, var(--ink-black));
   /* A raised slab: its side under the top, its shadow further down. */
@@ -243,7 +250,8 @@
        turned muddy (butter → brown), so only a trace of them. */
     --map-pastel-0: color-mix(in srgb, var(--accent) 5%, var(--surface));
     --map-pastel-1: color-mix(in srgb, var(--accent) 8%, var(--surface));
-    --map-pastel-2: color-mix(in srgb, var(--accent-strong) 7%, var(--surface));
+    --map-pastel-2: color-mix(in srgb, var(--accent) 20%, var(--surface));
+    --map-pastel-3: color-mix(in srgb, var(--accent) 38%, var(--surface));
     /* Logo, dark version: white pin, blue route (navy tile when shown). */
     --logo-tile: var(--logo-dark-tile);
     --logo-pin: var(--logo-dark-pin);
@@ -282,7 +290,8 @@
     --jar-rim-accent: #b8871c;
     --map-pastel-0: color-mix(in srgb, var(--accent) 5%, var(--surface));
   --map-pastel-1: color-mix(in srgb, var(--accent) 8%, var(--surface));
-  --map-pastel-2: color-mix(in srgb, var(--accent-strong) 7%, var(--surface));
+  --map-pastel-2: color-mix(in srgb, var(--accent) 20%, var(--surface));
+  --map-pastel-3: color-mix(in srgb, var(--accent) 38%, var(--surface));
   --logo-tile: var(--logo-dark-tile);
   --logo-pin: var(--logo-dark-pin);
   --logo-ink: var(--logo-dark-ink);
@@ -439,7 +448,8 @@
   --mini-ground: var(--map-land);
   --map-pastel-0: color-mix(in srgb, var(--accent) 5%, var(--surface));
   --map-pastel-1: color-mix(in srgb, var(--pin-7) 16%, var(--surface));
-  --map-pastel-2: color-mix(in srgb, var(--pin-6) 14%, var(--surface));
+  --map-pastel-2: color-mix(in srgb, var(--accent) 22%, var(--surface));
+  --map-pastel-3: color-mix(in srgb, var(--accent) 40%, var(--surface));
 }
 
 :root[data-theme='mint'],
@@ -539,7 +549,8 @@
   --map-sea: #8ec5b0;
   --map-pastel-0: #f6f9ec;
   --map-pastel-1: #e7f1d0;
-  --map-pastel-2: #e2f0dc;
+  --map-pastel-2: #cfe3a6;
+  --map-pastel-3: #a9cb72;
   --mini-ground: #d4e4b0;
   /* A nested `.theme-scope` (a group's MY COVER) can't lean on the base
      :root's `--mini-land`/`--mini-side` — those inherit their
@@ -586,7 +597,8 @@
   --map-sea: #86c9b8;
   --map-pastel-0: #fbf5ef;
   --map-pastel-1: #f2e4d8;
-  --map-pastel-2: #f6eadc;
+  --map-pastel-2: #e2c5ab;
+  --map-pastel-3: #c99a76;
   --mini-ground: #e2c9b3;
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
@@ -628,7 +640,8 @@
   --map-sea: #9fd6c0;
   --map-pastel-0: #fff6f8;
   --map-pastel-1: #fde4eb;
-  --map-pastel-2: #ffeef0;
+  --map-pastel-2: #f9c3d1;
+  --map-pastel-3: #f29bb1;
   --mini-ground: #f9c4d0;
   --mini-land: var(--mini-ground);
   --mini-side: color-mix(in srgb, var(--mini-ground) 85%, var(--ink-black));
@@ -668,7 +681,8 @@
   --map-sea: #ffc62d;
   --map-pastel-0: #fff8e6;
   --map-pastel-1: #fdefbf;
-  --map-pastel-2: #ffe6c4;
+  --map-pastel-2: #fbdc85;
+  --map-pastel-3: #f6c453;
   --mini-ground: var(--map-land);
   /* --map-land's own formula, inlined: styles.test.ts keeps that token
      theme-free, and the base :root's is already substituted elsewhere, so a
@@ -914,88 +928,6 @@ button:disabled {
   background: var(--surface-2);
 }
 
-/* Dragging the map: a crosshair at its middle and the place under it, up
-   only while the finger is down (App's panAim) — gone at once on release. */
-.aim {
-  position: absolute;
-  inset: 0;
-  z-index: 11;
-  pointer-events: none;
-  visibility: hidden;
-}
-
-.aim.is-on {
-  visibility: visible;
-}
-
-/* The crosshair at the map's middle (the map fills the app), the place's name above it. */
-.aim__mark {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 48px;
-  height: 48px;
-  translate: -50% -50%;
-}
-
-.aim.is-on .aim__mark {
-  animation: aim-in 0.2s ease-out both;
-}
-
-.aim__cross {
-  display: block;
-  width: 48px;
-  height: 48px;
-  overflow: visible;
-  fill: none;
-  stroke: var(--accent);
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  filter: drop-shadow(var(--pin-drop-shadow));
-}
-
-.aim__dot {
-  fill: var(--accent);
-  stroke: none;
-}
-
-.aim__name {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 12px);
-  translate: -50% 0;
-  max-width: 240px;
-  padding: 7px 12px;
-  border-radius: 12px;
-  background: var(--btn-face);
-  box-shadow: var(--round-btn-shadow);
-  color: var(--text);
-  --icon-ink: var(--icon);
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-/* A long name trims inside (the bubble itself can't clip, or its tail goes). */
-.aim__name > span {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* The bubble's tail, pointing at the crosshair. */
-.aim__name::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  translate: -50% 0;
-  border: 7px solid transparent;
-  border-top-color: var(--surface);
-  border-bottom: 0;
-}
-
-
 /* ---------- Search ---------- */
 
 .search {
@@ -1017,9 +949,12 @@ button:disabled {
   min-height: 52px;
   /* A full pill (2026-10-21): the ends round right off, so a little more room inside them. */
   padding: 4px 8px 4px 20px;
-  background: var(--card-face);
+  /* A clear bar (2026-12-09, the map shows through) with a hard theme-coloured line
+     along its bottom, like the two-tone buttons' rim but lighter: no blur,
+     half of it tucked up over the bar's bottom edge. */
+  background: transparent;
   border-radius: 999px;
-  box-shadow: var(--shadow);
+  box-shadow: inset 0 -2px 0 var(--accent), 0 2px 0 var(--accent);
 }
 
 .search--open .search__bar {
@@ -4116,6 +4051,104 @@ button:disabled {
 
 .route-title > * {
   pointer-events: auto;
+}
+
+/* 전국 and 시도 steps: each area's name a little below the middle of its
+   land (NAME_DROP_PX), and my newest pings there (a pin and the place's
+   name). Not tappable: a tap there picks the area under it. */
+.map-stage-mark {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  white-space: nowrap;
+  color: var(--text);
+  --icon-ink: var(--icon);
+  text-shadow:
+    0 0 4px var(--surface),
+    0 0 2px var(--surface);
+}
+
+.map-stage-mark--name {
+  margin-top: 20px; /* twice NAME_DROP_PX: the marker centres the box with its margin */
+  /* Faint: the area is already its colour, the name only says which. */
+  color: color-mix(in srgb, var(--muted) 75%, var(--surface));
+  /* See-through a little more (2026-12-10): the land's shade shows through. */
+  opacity: 0.6;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.map-stage-mark--sort {
+  position: relative;
+}
+
+/* A sticker's tap target: the sticker and a little round it, at least 44px. */
+.map-stage-mark__tap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(44px, 100%);
+  height: max(44px, 100%);
+  transform: translate(-50%, -50%);
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.map-stage-mark--sort img {
+  /* SORT_PX: a place pinged there (every step), at the step's fit; zoomed in,
+     it grows a little with the land (--stage-grow, set by the map). */
+  display: block;
+  width: calc(22px * var(--stage-grow, 1));
+  height: calc(22px * var(--stage-grow, 1));
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 25%, transparent));
+}
+
+/* C and D: the place's name under its sticker, off the marker's box so the
+   sticker stays centred on the place. */
+.map-stage-mark__caption {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* 전국 · 시도 · 시군구 (useMapStage): the area in focus, under the search bar
+   in the middle (as TODAY sits over its day). Clear of the profile button and
+   the rail on the right; not a button. */
+.map-stage-title {
+  position: absolute;
+  top: calc(var(--safe-top) + 88px);
+  left: 72px;
+  right: 72px;
+  z-index: 13;
+  margin: 0;
+  color: var(--text);
+  --icon-ink: var(--icon);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  text-shadow:
+    0 0 6px var(--surface),
+    0 0 2px var(--surface);
+  animation: settle 0.3s var(--settle-ease) both;
+}
+
+.map-stage-title.is-quiet {
+  animation: none;
 }
 
 .route-title__name {
@@ -8766,14 +8799,6 @@ button:disabled {
   from {
     opacity: 0;
     scale: 0.94;
-  }
-}
-
-/* The crosshair settles in from a little larger, as if locking on. */
-@keyframes aim-in {
-  from {
-    opacity: 0;
-    scale: 1.3;
   }
 }
 

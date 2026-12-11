@@ -28,6 +28,23 @@ export interface AreaMap {
   parts: AdminArea[];
   /** Neighbors drawn as single shapes; their insides are omitted. */
   others: AdminArea[];
+  /**
+   * The main map's A, B and C (domain/mapStage.ts `heatLevels`): each part's
+   * tone by how many of my pings are in it (part code → 0…3), instead of the
+   * 7:2:1 tones.
+   */
+  heat?: Record<string, number>;
+  /**
+   * The main map's steps: only these parts show, everything around them
+   * (neighbours, land, water) is hidden under `AreaShapes.mask`.
+   */
+  alone?: boolean;
+  /**
+   * The main map's A, B and C (drawn once, for the step's fit, then zoomed):
+   * the parts touch, and the lines between them are drawn by the map as
+   * `SEAM_PX` lines, the same width at any zoom (`AreaShapes.seams`).
+   */
+  seams?: boolean;
 }
 
 /** Which area a drawn polygon belongs to, for its name label. */
@@ -62,8 +79,16 @@ export interface AreaShapes {
   partsOutline?: PolygonRings[];
   /** Its shadow: the silhouette moved right and down by `DROP_PX`, less the silhouette itself (screen px, so the fill never darkens the 동). */
   partsDrop?: PolygonRings[];
+  /**
+   * With `AreaMap.alone`: the page colour over everything but the parts
+   * (and a margin for their shadow) — a world-sized polygon with the parts
+   * cut out, and enclaves of other areas filled back in.
+   */
+  mask?: PolygonRings[];
   /** Water, land, parks and roads for the same region (docs/plan-mainmap-style.md M2); missing where the base map didn't load. */
   base?: BaseShapes;
+  /** With `AreaMap.seams`: draw each part's edge as a `SEAM_PX` line in the land colour (the gaps between them). */
+  seams?: boolean;
 }
 
 /**
@@ -203,6 +228,16 @@ export function areaAt(areas: AdminArea[], point: LonLat): AdminArea | null {
 
 /** Gap on each side of an area edge, so neighbors sit 2×GAP apart (thin: the four tones tell them apart too, M11). */
 const GAP_PX = 1.5;
+/** `AreaMap.seams`: the line between touching parts, as wide as two gaps. */
+export const SEAM_PX = 2 * GAP_PX;
+/**
+ * With seams the parts' own gap is none, and the minimum gap a sliver (it
+ * only keeps them from overlapping): a gap cut into the shapes would widen
+ * as the step is zoomed.
+ */
+const SEAM_MIN_GAP_PX = 0.05;
+/** With seams: how far (px) a part reaches into the holes its rounding left at a junction. */
+const SEAM_FILL_PX = 8;
 // Clipper works on integers: hundredths of a pixel.
 const SCALE = 100;
 /**
@@ -473,7 +508,7 @@ function screenTools(map: AreaMap, viewport: MapViewport, cache?: AreaShapeCache
   };
   const zoomStep = Math.round(Math.log2((bounds.east - bounds.west) / widthPx) * CACHE_STEPS_PER_ZOOM);
   // Neighbors give way to the focus, so their shapes depend on which area that is.
-  const cacheKey = (area: AdminArea, part: boolean) => `${zoomStep}:${part ? 'p' : `o${areaFocusKey(map)}`}:${area.code}`;
+  const cacheKey = (area: AdminArea, part: boolean) => `${zoomStep}:${map.seams ? 's' : ''}${part ? 'p' : `o${areaFocusKey(map)}`}:${area.code}`;
   const cached = (area: AdminArea, part: boolean): clipperNs.Paths | undefined =>
     cache?.get(cacheKey(area, part))?.map((path) => path.map((p) => projection.project(p)));
   const remember = (area: AdminArea, part: boolean, paths: clipperNs.Paths) =>
@@ -498,17 +533,21 @@ function screenTools(map: AreaMap, viewport: MapViewport, cache?: AreaShapeCache
     ...map.parts.map((a) => ({ part: true, tag: areaTag(a), paths: shape(a, true) })),
     ...map.others.map((a) => ({ part: false, tag: areaTag(a), paths: shape(a, false) })),
   ].filter((s) => s.paths.length);
-  const finish = (shaped: Shaped[], extra: { tones?: number[]; outline?: clipperNs.Paths; drop?: clipperNs.Paths } = {}): AreaShapes => {
+  const finish = (shaped: Shaped[], extra: { tones?: number[]; outline?: clipperNs.Paths; drop?: clipperNs.Paths; shown?: clipperNs.Paths } = {}): AreaShapes => {
     const collect = (part: boolean) => {
       const polygons: PolygonRings[] = [];
       const tags: AreaTag[] = [];
       const tones: number[] = [];
       shaped.forEach((s, i) => {
         if (s.part !== part) return;
+        // The main map's A, B and C: each piece's ping shade (no pings: the
+        // base tone); elsewhere the neighbour-differing tones, which (with
+        // the gaps) tell the areas apart.
+        const tone = map.heat ? (map.heat[s.tag.key] ?? 0) : (extra.tones?.[i] ?? 0);
         for (const polygon of rings(s.paths)) {
           polygons.push(polygon);
           tags.push(s.tag);
-          tones.push(extra.tones?.[i] ?? 0);
+          tones.push(tone);
         }
       });
       return { polygons, tags, tones };
@@ -521,8 +560,12 @@ function screenTools(map: AreaMap, viewport: MapViewport, cache?: AreaShapeCache
       partTags: parts.tags,
       otherTags: others.tags,
       partTones: parts.tones,
+      ...(map.seams ? { seams: true } : {}),
       ...(extra.outline ? { partsOutline: rings(extra.outline) } : {}),
       ...(extra.drop ? { partsDrop: rings(extra.drop) } : {}),
+      // The mask's hole: the smooth silhouette and its shadow where there is
+      // one (a plain offset of the parts kept their every jag, plain to see zoomed in).
+      ...(map.alone ? { mask: maskOf(rings(extra.shown ?? offset(shaped.flatMap((sh) => (sh.part ? sh.paths : [])), MASK_PX))) } : {}),
       // From the source outlines, so it doesn't depend on the current zoom.
       focus: { code: map.focus.code, bearing: rectangleBearing(map.parts.flatMap((a) => a.polygons)) },
     };
@@ -579,6 +622,9 @@ function amalgamate(
 export function renderAreaMap(map: AreaMap, viewport: MapViewport, cache?: AreaShapeCache): AreaShapes {
   if (!validViewport(viewport)) return { parts: [], others: [] };
   const { offset, project, boolean, visibleOf, cached, remember, shapeAll, finish } = screenTools(map, viewport, cache);
+  // With seams the parts touch (the map draws the lines between them).
+  const gap = map.seams ? 0 : GAP_PX;
+  const minGap = map.seams ? SEAM_MIN_GAP_PX : MIN_GAP_PX;
   // The focus and its neighbors come from different boundary files whose
   // shared borders don't quite match; neighbors give way to the focus.
   // Worked out only once a neighbor isn't cached.
@@ -607,7 +653,7 @@ export function renderAreaMap(map: AreaMap, viewport: MapViewport, cache?: AreaS
     // 동 is still a place on the map.
     const closed = offset(offset(visible, SMOOTH_PX), -SMOOTH_PX);
     const opened = offset(offset(closed, -SMOOTH_PX), SMOOTH_PX);
-    const inset = offset(opened.length ? opened : closed, -GAP_PX);
+    const inset = gap ? offset(opened.length ? opened : closed, -gap) : (opened.length ? opened : closed);
     const shape = inset.length ? inset : opened.length ? opened : closed;
     // One continuous curve through the simplified outline (M11), cleaned of
     // any tiny self-crossing the curve makes at a tight bend.
@@ -624,7 +670,7 @@ export function renderAreaMap(map: AreaMap, viewport: MapViewport, cache?: AreaS
       const own = visibleOf(area).paths;
       const joined = boolean(ClipperLib.ClipType.ctUnion, [...own, ...extra.flatMap((a) => visibleOf(a).paths)], []);
       // Grown together across their shared border before the gap is cut.
-      return shapeVisible(offset(offset(joined, GAP_PX + 1), -(GAP_PX + 1)), part);
+      return shapeVisible(offset(offset(joined, gap + 1), -(gap + 1)), part);
     }
     const hit = cached(area, part);
     if (hit) return hit;
@@ -637,14 +683,14 @@ export function renderAreaMap(map: AreaMap, viewport: MapViewport, cache?: AreaS
   // (the focus's own parts first). Only nearby shapes are checked, and each
   // shape is grown once, when it is final: growing every neighbor again for
   // each shape was most of the time on a district screen.
-  const reach = MIN_GAP_PX * SCALE;
+  const reach = minGap * SCALE;
   const boxes = shaped.map((s) => boxOf(s.paths));
   const grown: (clipperNs.Paths | undefined)[] = [];
   for (let i = 1; i < shaped.length; i++) {
     const near = shaped.slice(0, i).flatMap((_, j) => (touches(boxes[j], boxes[i], reach) ? [j] : []));
     if (!near.length) continue;
     // Growing the union equals the union of each grown shape.
-    const keepOff = near.flatMap((j) => (grown[j] ??= offset(shaped[j].paths, MIN_GAP_PX)));
+    const keepOff = near.flatMap((j) => (grown[j] ??= offset(shaped[j].paths, minGap)));
     shaped[i].paths = boolean(ClipperLib.ClipType.ctDifference, shaped[i].paths, keepOff);
   }
   const partIndexes = shaped.flatMap((s, i) => (s.part ? [i] : []));
@@ -660,16 +706,54 @@ export function renderAreaMap(map: AreaMap, viewport: MapViewport, cache?: AreaS
     return { index: i, key: shaped[i].tag.key, area: areaOf(shaped[i].paths), at: { X: (box.minX + box.maxX) / 2, Y: (box.minY + box.maxY) / 2 } };
   }), neighbours, middle);
   // The split parts as one silhouette (their gaps closed), for the shadow round them.
-  const bridge = 2 * GAP_PX;
+  // (With seams also the holes each part's rounding left where three meet.)
+  const bridge = map.seams ? SEAM_FILL_PX : 2 * GAP_PX;
   // Small holes left where three gaps meet would each cast a ring of shadow
   // (dark dots at the junctions): only holes a real place could be are kept.
   const outline = offset(offset(partIndexes.flatMap((i) => shaped[i].paths), bridge), -bridge)
     .filter((path) => ClipperLib.Clipper.Orientation(path) || Math.abs(ClipperLib.Clipper.Area(path)) > (OUTLINE_HOLE_PX * SCALE) ** 2);
+  if (map.seams) {
+    // The holes inside the silhouette go to the part next to them (the
+    // first to reach each), so the parts tile it: a hole would show as a
+    // blot of land colour, widening as the step is zoomed.
+    let holes = boolean(ClipperLib.ClipType.ctDifference, outline, partIndexes.flatMap((i) => shaped[i].paths));
+    for (const i of partIndexes) {
+      if (!holes.length) break;
+      const claim = boolean(ClipperLib.ClipType.ctIntersection, offset(shaped[i].paths, SEAM_FILL_PX), holes);
+      if (!claim.length) continue;
+      shaped[i].paths = boolean(ClipperLib.ClipType.ctUnion, shaped[i].paths, claim);
+      holes = boolean(ClipperLib.ClipType.ctDifference, holes, claim);
+    }
+  }
   // No outline (MZ draft): just a soft shadow under the group, cut here in
   // screen pixels to the outside so it never covers the see-through 동.
   const moved = outline.map((path) => path.map((p) => ({ X: p.X + DROP_PX.dx * SCALE, Y: p.Y - DROP_PX.dy * SCALE })));
   const drop = boolean(ClipperLib.ClipType.ctDifference, moved, outline);
-  return finish(shaped, { tones, outline, drop });
+  // A hair over the silhouette and its shadow, so no seam of page colour shows along them.
+  const shown = map.alone ? offset(boolean(ClipperLib.ClipType.ctUnion, [...outline, ...moved], []), MASK_SEAM_PX) : undefined;
+  return finish(shaped, { tones, outline, drop, shown });
+}
+
+/** The mask stays this far (px) off the parts, so their shadow and gaps still show. */
+const MASK_PX = 6;
+/** How far (px) the mask stays off the silhouette and its shadow. */
+const MASK_SEAM_PX = 0.5;
+/** Wider than the country: what the mask covers. */
+const MASK_WORLD: Ring = [[100, 15], [160, 15], [160, 55], [100, 55], [100, 15]];
+
+const signedArea = (ring: Ring) => ring.reduce((sum, [x, y], i) => {
+  const [nx, ny] = ring[(i + 1) % ring.length];
+  return sum + x * ny - nx * y;
+}, 0);
+/** `ring` wound the given way (Kakao reads a polygon's later paths as holes only when they wind against the first). */
+const wound = (ring: Ring, ccw: boolean): Ring => ((signedArea(ring) > 0) === ccw ? ring : [...ring].reverse());
+
+/** The world with the shown areas cut out, and the holes in them (other areas' enclaves) filled back in. */
+function maskOf(shown: PolygonRings[]): PolygonRings[] {
+  return [
+    [wound(MASK_WORLD, true), ...shown.map(([outer]) => wound(outer, false))],
+    ...shown.flatMap(([, ...holes]) => holes.map((hole) => [wound(hole, true)])),
+  ];
 }
 
 /** How far the shadow falls, right and down (px; screen up is +Y in the projection). */
@@ -731,5 +815,5 @@ export function toneParts(parts: TonePart[], neighbours: Map<number, number[]> =
 export function renderAreaDraft(map: AreaMap, viewport: MapViewport, cache?: AreaShapeCache): AreaShapes {
   if (!validViewport(viewport)) return { parts: [], others: [] };
   const { offset, visibleOf, cached, shapeAll, finish } = screenTools(map, viewport, cache);
-  return finish(shapeAll((area, part) => cached(area, part) ?? offset(visibleOf(area).paths, -GAP_PX, true)));
+  return finish(shapeAll((area, part) => cached(area, part) ?? (map.seams ? visibleOf(area).paths : offset(visibleOf(area).paths, -GAP_PX, true))));
 }

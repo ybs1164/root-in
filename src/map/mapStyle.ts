@@ -1,4 +1,4 @@
-import { PART_TONES, type AreaShapes } from '../domain/adminAreas';
+import { PART_TONES, SEAM_PX, type AreaShapes } from '../domain/adminAreas';
 import type { PolygonRings } from '../domain/baseMap';
 
 /**
@@ -10,7 +10,7 @@ import type { PolygonRings } from '../domain/baseMap';
  * Kept apart from the MapLibre class so the stack and its data can be tested
  * without a WebGL canvas.
  */
-export type MapLayerId = 'area-cover' | 'base-land' | 'area-shadow' | 'area-parts' | 'base-parks' | 'base-roads';
+export type MapLayerId = 'area-cover' | 'base-land' | 'area-shadow' | 'area-parts' | 'area-seams' | 'base-parks' | 'base-roads' | 'area-mask';
 
 export interface MapLayerSpec {
   id: MapLayerId;
@@ -24,7 +24,11 @@ export interface MapLayerSpec {
   tones?: string[];
 }
 
-export const TONE_TOKENS = Array.from({ length: PART_TONES }, (_, t) => `--map-tone-${t}`);
+/**
+ * The pieces' tones, lightest first: the 7:2:1 tones use the first
+ * `PART_TONES`; the main map's A, B and C shade by my pings across all four.
+ */
+export const TONE_TOKENS = Array.from({ length: PART_TONES + 1 }, (_, t) => `--map-tone-${t}`);
 
 export const MAP_LAYERS: MapLayerSpec[] = [
   // Land everywhere, but only while there is no base map (none loaded yet, or
@@ -36,23 +40,29 @@ export const MAP_LAYERS: MapLayerSpec[] = [
   { id: 'area-shadow', source: 'area-drop', type: 'fill', token: '--map-drop', fallback: '#262d48' },
   // Translucent, so a river running through a 동 still shows as water.
   { id: 'area-parts', source: 'area-parts', type: 'fill', token: '--map-tint', fallback: 'rgba(108, 144, 216, 0.12)', tones: TONE_TOKENS },
+  // A, B and C (AreaShapes.seams): the lines between the touching parts, in
+  // the land colour and the same width at any zoom (a gap cut into the
+  // shapes would widen as the step is zoomed). Elsewhere width 0.
+  { id: 'area-seams', source: 'area-parts', type: 'line', token: '--map-land', fallback: '#e7ecf3' },
   { id: 'base-parks', source: 'base-parks', type: 'fill', token: '--map-park', fallback: '#b9d4c0' },
   { id: 'base-roads', source: 'base-roads', type: 'line', token: '--map-road', fallback: '#f6f7fb' },
+  // The main map's steps show only their own land: the page colour over the rest (AreaShapes.mask).
+  { id: 'area-mask', source: 'area-mask', type: 'fill', token: '--map-open-sea', fallback: '#ffffff' },
 ];
 
 /** How strong the hard shadow is. */
 export const SHADOW = { opacity: 0.14 };
 
-/** The page under everything: water. */
-export const WATER_TOKEN = { token: '--map-water', fallback: '#c9d2e4' };
+/** The page under everything: the sea, plain white (2026-12-08, the main map's steps). */
+export const WATER_TOKEN = { token: '--map-open-sea', fallback: '#ffffff' };
 
 const WORLD: GeoJSON.Polygon = {
   type: 'Polygon',
   coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]],
 };
 
-const polygons = (list: PolygonRings[], tones?: number[]): GeoJSON.Feature[] =>
-  list.map((rings, i) => ({ type: 'Feature', properties: { tone: tones?.[i] ?? 0 }, geometry: { type: 'Polygon', coordinates: rings } }));
+const polygons = (list: PolygonRings[], tones?: number[], width = 0): GeoJSON.Feature[] =>
+  list.map((rings, i) => ({ type: 'Feature', properties: { tone: tones?.[i] ?? 0, width }, geometry: { type: 'Polygon', coordinates: rings } }));
 const collection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features });
 
 /** What a source draws for these shapes. */
@@ -72,8 +82,10 @@ export function mapSourceData(source: string, areas: AreaShapes | null): GeoJSON
       return collection(polygons(areas?.partsOutline ?? []));
     case 'area-drop':
       return collection(polygons(areas?.partsDrop ?? []));
+    case 'area-mask':
+      return collection(polygons(areas?.mask ?? []));
     case 'area-parts':
-      return collection(polygons(areas?.parts ?? [], areas?.partTones));
+      return collection(polygons(areas?.parts ?? [], areas?.partTones, areas?.seams ? SEAM_PX : 0));
     default:
       return collection([]);
   }
@@ -86,7 +98,7 @@ export const BASE_SOURCES = ['area-cover', 'base-land', 'base-parks', 'base-road
  * (`others`) are not drawn: they are just land (2026-10-20 decision, §6-1),
  * and a filled 동 would cover the river running through it.
  */
-export const AREA_SOURCES = ['area-cover', 'area-drop', 'area-parts'];
+export const AREA_SOURCES = ['area-cover', 'area-drop', 'area-parts', 'area-mask'];
 
 /**
  * How many land polygons the Kakao map gets at most: there, every polygon is

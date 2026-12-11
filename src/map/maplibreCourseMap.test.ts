@@ -70,8 +70,9 @@ describe('the 동 tint', () => {
     adapter.setAreaTint(false);
     adapter.setAreaTint(false);
     adapter.setAreaTint(true);
-    // The tint and its shadow go together.
-    const all = (on: boolean) => [['area-parts', 'fill-opacity', on ? 1 : 0], ['area-shadow', 'fill-opacity', on ? SHADOW.opacity : 0]];
+    // The tint, its shadow and the seams between its parts go together.
+    const all = (on: boolean) => [['area-parts', 'fill-opacity', on ? 1 : 0], ['area-shadow', 'fill-opacity', on ? SHADOW.opacity : 0],
+      ['area-seams', 'line-opacity', on ? 1 : 0]];
     expect(map.setPaintProperty.mock.calls).toEqual([...all(false), ...all(true)]);
   });
 });
