@@ -109,9 +109,7 @@ export default function GroupSendDialog({ groups, status, places, placeProblem, 
         ? '그룹을 쓸 수 없어요.'
         : status === 'error' && !groups.length
           ? '그룹을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.'
-          : !groups.length
-            ? '아직 들어간 그룹이 없어요. We Now에서 그룹을 만들거나 초대 링크로 들어가 보세요.'
-            : null;
+          : null;
 
   /** The row's mark: its category, a button that opens the categories under the row. */
   const categoryButton = (p: PlaceRef | null, rowId: string) => {

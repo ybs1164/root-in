@@ -1,6 +1,6 @@
 import { APPROVED_POI_STICKERS } from './poiStickerKinds';
-import { KIND_ICON, isPlaceKind, type PlaceKind } from './placeKinds';
-import type { PinIcon } from '../types/pin';
+import { isPlaceKind, type PlaceKind } from './placeKinds';
+import stickerGroupFile from './stickerGroups.json';
 import type { PlaceRef } from '../types/course';
 import { stickerBounds } from './poiAppearance';
 import { POI_STICKER_SCALE } from './poiStickerScale';
@@ -12,38 +12,61 @@ export interface StickerSection {
   kinds: PlaceKind[];
 }
 
-/**
- * 스티커 선택's groups: the kind groups, with the small ones folded into a
- * neighbour (화장실 into 생활 서비스·기관, 차 into 교통, 미용 into 가게, 명소 into
- * 공연·놀거리) — only here; pin categories keep `KIND_GROUPS` as it is.
- */
-const STICKER_GROUPS: readonly { label: string; cover: PlaceKind; icons: readonly PinIcon[] }[] = [
-  { label: '식당', cover: 'meat', icons: ['food'] },
-  { label: '카페·디저트', cover: 'donut', icons: ['cafe'] },
-  { label: '술집', cover: 'pub', icons: ['bar'] },
-  { label: '가게', cover: 'mart', icons: ['shop', 'salon'] },
-  { label: '숙소', cover: 'pension', icons: ['stay'] },
-  { label: '운동·레저', cover: 'racket', icons: ['dumbbell'] },
-  { label: '공연·놀거리', cover: 'cinema', icons: ['theater', 'photo'] },
-  { label: '자연', cover: 'park', icons: ['tree'] },
-  { label: '병원·약국', cover: 'hospital', icons: ['hospital'] },
-  { label: '생활 서비스·기관', cover: 'building', icons: ['building', 'restroom'] },
-  { label: '공부', cover: 'library', icons: ['school'] },
-  { label: '교통', cover: 'station', icons: ['bus', 'car'] },
-];
+/** A group as the file keeps it: hand-made in the sticker group editor (tools/sticker-groups/). */
+export interface StickerGroupFile {
+  groups: { label: string; cover: string; kinds: string[] }[];
+}
+
+export const STICKER_GROUP_LABEL_MAX = 20;
+/** Where a sticker no group took goes, so every sticker can still be picked. */
+export const LEFTOVER_LABEL = '기타';
 
 /**
- * Every place sticker there is artwork for, in those groups (식당, 카페·디저트
- * …): what 스티커 선택 offers. A kind with no approved artwork can't be picked
- * (it would draw as a glyph), and an empty group is left out.
+ * 스티커 선택's groups, read from the hand-made file (stickerGroups.json, put
+ * in with scripts/apply-sticker-groups.ts): only stickers there's artwork
+ * for, each in the first group that names it; a group's cover must be one of
+ * its own (else its first sticker); empty groups are dropped. Stickers no
+ * group took end up in 기타, last.
  */
+export function readStickerGroups(raw: unknown): StickerSection[] {
+  const approved = new Set<string>(APPROVED_POI_STICKERS.filter(isPlaceKind));
+  const taken = new Set<string>();
+  const given = raw && typeof raw === 'object' && Array.isArray((raw as StickerGroupFile).groups) ? (raw as StickerGroupFile).groups : [];
+  const sections: StickerSection[] = [];
+  for (const group of given) {
+    if (!group || typeof group !== 'object') continue;
+    const label = typeof group.label === 'string' ? group.label.trim().slice(0, STICKER_GROUP_LABEL_MAX) : '';
+    if (!label) continue;
+    const kinds: PlaceKind[] = [];
+    for (const k of Array.isArray(group.kinds) ? group.kinds : []) {
+      if (typeof k !== 'string' || !approved.has(k) || taken.has(k)) continue;
+      taken.add(k);
+      kinds.push(k as PlaceKind);
+    }
+    if (!kinds.length) continue;
+    const cover = kinds.find((k) => k === group.cover) ?? kinds[0];
+    sections.push({ label, cover, kinds });
+  }
+  const left = APPROVED_POI_STICKERS.filter((k): k is PlaceKind => isPlaceKind(k) && !taken.has(k));
+  if (left.length) {
+    const leftover = sections.find((s) => s.label === LEFTOVER_LABEL);
+    if (leftover) leftover.kinds.push(...left);
+    else sections.push({ label: LEFTOVER_LABEL, cover: left[0], kinds: left });
+  }
+  return sections;
+}
+
+/** The file's text: a group a line, so a change reads as a small diff. */
+export function formatStickerGroups(sections: readonly StickerSection[]): string {
+  const lines = sections.map((g) => `    { "label": ${JSON.stringify(g.label)}, "cover": ${JSON.stringify(g.cover)}, "kinds": ${JSON.stringify(g.kinds).replace(/,/g, ', ')} }`);
+  return `{\n  "groups": [\n${lines.join(',\n')}\n  ]\n}\n`;
+}
+
+const SECTIONS = readStickerGroups(stickerGroupFile);
+
+/** Every place sticker there is artwork for, in its group: what 스티커 선택 offers. */
 export function stickerSections(): StickerSection[] {
-  const kinds = APPROVED_POI_STICKERS.filter(isPlaceKind);
-  return STICKER_GROUPS.map((group) => ({
-    label: group.label,
-    cover: group.cover,
-    kinds: group.icons.flatMap((icon) => kinds.filter((kind) => KIND_ICON[kind] === icon)),
-  })).filter((s) => s.kinds.length > 0);
+  return SECTIONS;
 }
 
 /** The sticker a place starts with in 스티커 선택: its own kind (or its pin's), else the building every unknown pin draws as. */

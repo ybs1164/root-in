@@ -1,0 +1,13 @@
+{
+  "groups": [
+    { "label": "식당", "cover": "meat", "kinds": ["meat", "pizza", "chicken", "seafood", "noodle", "snack", "sandwich", "buffet", "burger", "restaurant", "korean", "chinese", "japanese", "world", "western", "pub", "bar", "liquor", "cocktail_bar"] },
+    { "label": "카페·디저트", "cover": "donut", "kinds": ["donut", "dessert", "bakery", "icecream", "cafe", "tea"] },
+    { "label": "공연·놀거리", "cover": "festival", "kinds": ["festival", "amusement", "theater", "cinema", "karaoke", "comic_cafe", "museum", "gallery", "zoo", "aquarium", "club", "camping", "pension", "motel", "hotel", "heritage", "landmark", "viewpoint"] },
+    { "label": "여가 상점", "cover": "gift_shop", "kinds": ["gift_shop", "florist", "music_store", "library", "pet_shop", "laundry", "salon", "photo_studio", "wedding", "study_cafe", "bookstore"] },
+    { "label": "자연", "cover": "park", "kinds": ["park", "garden", "mountain", "beach", "hiking", "attraction"] },
+    { "label": "교통", "cover": "station", "kinds": ["station", "bus_stop", "airport", "port", "gas", "car_rental", "car_service", "parking"] },
+    { "label": "운동·레저", "cover": "racket", "kinds": ["gym", "pool", "bowling", "billiards", "golf", "racket", "fishing", "water_sports", "bike_shop"] },
+    { "label": "생활 서비스·기관", "cover": "school", "kinds": ["school", "restroom", "travel_agency", "bank", "post", "government", "building", "fire_station", "police", "hospital", "pharmacy", "vet", "clinic", "temple", "church"] },
+    { "label": "상점", "cover": "mart", "kinds": ["mart", "shop", "convenience", "department_store", "market", "butcher", "fishmonger", "greengrocer", "grocery", "drink", "jewelry"] }
+  ]
+}

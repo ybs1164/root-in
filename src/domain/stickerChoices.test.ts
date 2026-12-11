@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { APPROVED_POI_STICKERS } from './poiStickerKinds';
 import { stickerBounds } from './poiAppearance';
-import { fitSticker, startSticker, stickerSections } from './stickerChoices';
+import { readFileSync } from 'node:fs';
+import { fitSticker, formatStickerGroups, readStickerGroups, startSticker, stickerSections } from './stickerChoices';
 
 const place = { id: 'p', name: '카페', center: [127, 37.5] as [number, number] };
 
@@ -43,5 +44,28 @@ describe('fitSticker', () => {
       expect(box[3] + fit.y).toBeLessThanOrEqual(0.5);
       expect(Math.abs((box[0] + box[2]) / 2 + fit.x)).toBeLessThan(1e-9);
     }
+  });
+});
+
+describe('readStickerGroups', () => {
+  it('reads the app’s file back to the same text', () => {
+    const text = readFileSync('src/domain/stickerGroups.json', 'utf8');
+    expect(formatStickerGroups(readStickerGroups(JSON.parse(text)))).toBe(text);
+  });
+
+  it('drops unknown and repeated stickers and empty groups, fixes the cover, and puts the rest in 기타', () => {
+    const sections = readStickerGroups({
+      groups: [
+        { label: ' 맛집 ', cover: 'nope', kinds: ['meat', 'nope', 'meat'] },
+        { label: '또', cover: 'meat', kinds: ['meat'] },
+        { label: '', cover: 'cafe', kinds: ['cafe'] },
+        'junk',
+      ],
+    });
+    expect(sections[0]).toEqual({ label: '맛집', cover: 'meat', kinds: ['meat'] });
+    expect(sections).toHaveLength(2);
+    expect(sections[1].label).toBe('기타');
+    expect(sections[1].kinds).toHaveLength(APPROVED_POI_STICKERS.length - 1);
+    expect(readStickerGroups(null)[0].kinds).toHaveLength(APPROVED_POI_STICKERS.length);
   });
 });

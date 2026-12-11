@@ -35,6 +35,7 @@ const KEYS: Record<string, KeyInfo> = {
   'goodroot:sticker-pack-hidden:v1': { status: 'current', what: '스티커 상점 내 스티커함에서 끈 스티커 테마 (이 폰에만)' },
   'goodroot:sticker-pack-favorites:v1': { status: 'current', what: '스티커 도구에서 별을 단 스티커 팩 (팩 한 장씩, 이 폰에만)' },
   'goodroot:sticker-pack-last:v1': { status: 'current', what: '스티커를 마지막으로 뗀 스티커 팩 (도구를 열면 그 팩, 이 폰에만)' },
+  'goodroot:place-sticker-favorites:v1': { status: 'current', what: '카메라 전송 스티커 선택에서 별을 단 장소 스티커 (이 폰에만)' },
   'goodroot:sticker-packs-owned:v1': { status: 'current', what: '스티커 상점에서 받은 스티커 테마 (기본 5개 말고, 이 폰에만)' },
   'goodroot:group-ping-hides:v1': { status: 'unused', what: '그룹에서 핀 삭제로 숨긴 내 TODAY 핑 (2026-11-13 — 그룹 지도엔 사진 장소만)' },
   'goodroot:group-looks:v1': { status: 'current', what: '그룹마다 내 핑·선 모양' },

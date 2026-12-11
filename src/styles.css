@@ -5935,37 +5935,108 @@ button:disabled {
   display: none;
 }
 
+/* The filter chips: rounded squares like the sticker tool's theme squares.
+   Not picked: no tile, greyed out; picked: in colour on a pale tile. */
 .ping-stickers__chip {
-  flex: none;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
-  --icon-ink: var(--icon);
-  font: inherit;
-  font-size: 13px;
-}
-
-.ping-stickers__chip--icon {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
-  min-height: 44px;
+  flex: none;
+  width: 46px;
+  height: 46px;
   padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--muted);
+  --icon-ink: var(--muted);
+  font: inherit;
+  touch-action: manipulation;
 }
 
-.ping-stickers__chip--icon .ping-stickers__art {
-  width: 30px;
-  height: 30px;
+.ping-stickers__chip .ping-stickers__art {
+  width: 32px;
+  height: 32px;
   --edge-w: 0.7px;
+  filter: grayscale(0.9) opacity(0.55) drop-shadow(var(--edge-w) 0 0 var(--sticker-edge))
+    drop-shadow(calc(var(--edge-w) * -1) 0 0 var(--sticker-edge)) drop-shadow(0 var(--edge-w) 0 var(--sticker-edge))
+    drop-shadow(0 calc(var(--edge-w) * -1) 0 var(--sticker-edge));
+}
+
+.ping-stickers__chip:active {
+  scale: 0.92;
 }
 
 .ping-stickers__chip.is-on {
-  background: var(--accent);
-  color: var(--on-accent);
-  --icon-ink: var(--on-accent-icon);
+  background: var(--accent-soft);
+  color: var(--text);
+  --icon-ink: var(--star);
+}
+
+.ping-stickers__chip.is-on .ping-stickers__art {
+  filter: drop-shadow(var(--edge-w) 0 0 var(--sticker-edge)) drop-shadow(calc(var(--edge-w) * -1) 0 0 var(--sticker-edge))
+    drop-shadow(0 var(--edge-w) 0 var(--sticker-edge)) drop-shadow(0 calc(var(--edge-w) * -1) 0 var(--sticker-edge));
+}
+
+.ping-stickers__all {
+  font-family: 'Bebas Neue', 'Oswald', sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+
+.ping-stickers__chip.is-on .ping-stickers__all {
+  opacity: 1;
+}
+
+.ping-stickers__chip.is-on .ping-stickers__fav {
+  fill: currentColor;
+}
+
+.ping-stickers__chip.is-on .ping-stickers__fav,
+.ping-stickers__chip.is-on .ping-stickers__fav * {
+  color: var(--star);
+}
+
+/* The big sticker's star: 즐겨찾기, gold and filled once on — just off its top right corner. */
+.ping-stickers__big {
+  position: relative;
+}
+
+.ping-stickers .ping-stickers__star {
+  position: absolute;
+  top: -12px;
+  left: calc(100% - 2px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  --icon-ink: var(--muted);
+  touch-action: manipulation;
+}
+
+.ping-stickers .ping-stickers__star.is-on {
+  color: var(--star);
+  --icon-ink: var(--star);
+}
+
+.ping-stickers__star.is-on svg {
+  fill: currentColor;
+  animation: pop-in 0.26s var(--pop-ease) both;
+}
+
+.ping-stickers__empty {
+  margin: 24px 12px;
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  word-break: keep-all;
 }
 
 .ping-stickers__grid {
@@ -5977,12 +6048,10 @@ button:disabled {
   overscroll-behavior: contain;
 }
 
-.ping-stickers__head {
-  margin: 6px 4px 4px;
-  color: var(--muted);
-  --icon-ink: var(--icon);
-  font-size: 12px;
-  font-weight: 400;
+.ping-stickers__section + .ping-stickers__section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
 .ping-stickers__row {
