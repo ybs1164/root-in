@@ -48,11 +48,14 @@ export function useStageMarks(stage: MapStage, pings: StoredPing[], viewport: Ma
   const marks = useMemo(() => {
     if (!list || !by || !counted) return [];
     // C and D: my pings as stickers where they were taken.
-    const spots = namesOnly || spotsOnly ? pingSpots(counted) : [];
+    const spots = namesOnly || spotsOnly ? pingSpots(counted, true) : [];
     if (spotsOnly) return spots;
     if (!viewport) return spots;
     const sido = key?.startsWith('sido:') ?? false;
-    return [...placeStageMarks(list, by, viewport, key === 'nation' ? shortSidoName : sido ? shortSggName : (name) => name, sido), ...spots];
+    const laid = placeStageMarks(list, by, viewport, key === 'nation' ? shortSidoName : sido ? shortSggName : (name) => name, sido);
+    // C (2026-12-11): a 읍면동 with my places in it goes without its name — the places' names say enough.
+    const names = namesOnly ? laid.filter((m) => !(m.kind === 'name' && counted.get(m.key.slice(5))?.length)) : laid;
+    return [...names, ...spots];
     // Not on every viewport: only when the zoom changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [list, by, counted, scale, key]);

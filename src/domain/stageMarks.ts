@@ -20,6 +20,8 @@ export interface StageMark {
   placeKind?: PlaceKind;
   /** `sort`: the ping it stands for. */
   ping?: StoredPing;
+  /** `sort` on C and D: the place's name, under the sticker. */
+  caption?: string;
 }
 
 /** A ping whose place's kind is unknown (or has no sticker) shows as a building, as a pin does. */
@@ -47,10 +49,10 @@ export function heatByArea(by: Map<string, StoredPing[]>): Record<string, number
 
 /**
  * B, C and D (2026-12-11): a sticker of its kind for each place I pinged in
- * these areas, right where it was taken, no name. Pings at the same place
- * (~10 m) draw one sticker.
+ * these areas, right where it was taken — on C and D (`named`) with the
+ * place's name under it. Pings at the same place (~10 m) draw one sticker.
  */
-export function pingSpots(by: Map<string, StoredPing[]>): StageMark[] {
+export function pingSpots(by: Map<string, StoredPing[]>, named = false): StageMark[] {
   const seen = new Set<string>();
   const marks: StageMark[] = [];
   for (const list of by.values()) {
@@ -59,11 +61,16 @@ export function pingSpots(by: Map<string, StoredPing[]>): StageMark[] {
       if (seen.has(at)) continue;
       seen.add(at);
       const kind = pingKind(ping);
-      marks.push({ key: `sort:${ping.id}`, kind: 'sort', center: ping.center, label: kind, placeKind: kind, ping });
+      marks.push({ key: `sort:${ping.id}`, kind: 'sort', center: ping.center, label: kind, placeKind: kind, ping,
+        ...(named ? { caption: cut(ping.name, CAPTION_MAX) } : {}) });
     }
   }
   return marks;
 }
+
+/** C and D's place names under the stickers are cut to this many characters (…). */
+const CAPTION_MAX = 10;
+const cut = (name: string, max: number) => (name.length > max ? `${name.slice(0, max - 1)}…` : name);
 
 interface Box { x0: number; y0: number; x1: number; y1: number }
 

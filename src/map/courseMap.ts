@@ -200,6 +200,12 @@ export function createStageMarkElement(mark: StageMark, onSpot?: (mark: StageMar
       image.src = sticker;
       el.append(image);
     }
+    if (mark.caption) {
+      const caption = document.createElement('span');
+      caption.className = 'map-stage-mark__caption';
+      caption.textContent = mark.caption;
+      el.append(caption);
+    }
     if (mark.ping) el.append(tapTarget());
     return el;
   }

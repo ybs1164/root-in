@@ -4109,6 +4109,18 @@ button:disabled {
   filter: drop-shadow(0 1px 1px color-mix(in srgb, var(--text) 25%, transparent));
 }
 
+/* C and D: the place's name under its sticker, off the marker's box so the
+   sticker stays centred on the place. */
+.map-stage-mark__caption {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 1px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 /* 전국 · 시도 · 시군구 (useMapStage): the area in focus, under the search bar
    in the middle (as TODAY sits over its day). Clear of the profile button and
    the rail on the right; not a button. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StoredPing } from './dayPings';
-import { AREA_STICKERS_MAX, DONG_GROW_MAX, pickAreaStickers, stageGrow, stickerBudget } from './stageMarks';
+import { AREA_STICKERS_MAX, DONG_GROW_MAX, pickAreaStickers, pingSpots, stageGrow, stickerBudget } from './stageMarks';
 
 let n = 0;
 const ping = (kind: string, lon: number, lat = 37.5): StoredPing =>
@@ -59,5 +59,13 @@ describe('pickAreaStickers', () => {
     const cafes = [ping('cafe', 127), ping('cafe', 127.001), ping('cafe', 128)];
     const two = pickAreaStickers(cafes, 2).map((p) => p.center[0]);
     expect(two).toContain(128);
+  });
+});
+
+describe('pingSpots', () => {
+  it('names the places only when asked (C and D), cut short', () => {
+    const by = new Map([['a', [{ ...ping('cafe', 127), name: '아주아주긴카페이름입니다' }]]]);
+    expect(pingSpots(by)[0].caption).toBeUndefined();
+    expect(pingSpots(by, true)[0].caption).toBe('아주아주긴카페이름…');
   });
 });
