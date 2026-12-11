@@ -8,6 +8,10 @@ import type { GroupsStatus } from '../hooks/useGroups';
 import type { PlaceRef } from '../types/course';
 import type { Pin, PinCategory } from '../types/pin';
 import PinGlyph from './PinGlyph';
+import PingStickerPicker from './PingStickerPicker';
+import { firstSticker } from '../domain/stickerChoices';
+import { loadStickerGroupPrefs } from '../services/placeStickerGroupRepository';
+import type { PlaceKind } from '../domain/placeKinds';
 import { GroupCover } from './WeNowPage';
 
 interface GroupSendDialogProps {
@@ -27,7 +31,7 @@ interface GroupSendDialogProps {
   /**
    * Pings the picked place on my own TODAY with the photo and sends it to the
    * picked groups; resolves to what went wrong, or null once sent (the
-   * dialog then closes).
+   * dialog then closes). The place carries the sticker picked in 스티커 선택 as its `kind`.
    */
   onSend(groupIds: string[], place: PlaceRef, categoryId: string): Promise<string | null>;
   onClose(): void;
@@ -45,7 +49,9 @@ interface GroupSendDialogProps {
  * the pin the ping lands on. 다음 goes on to TODAY (MY — my own day, always sent to: the gallery's
  * MY is TODAY's photos, so every shot lands there) and every group I'm in,
  * each with its cover; tap as many groups as you like, then 전송 sends the
- * photo and a ping of that place to each.
+ * photo and a ping of that place to each. Between the two, 스티커 선택: the
+ * place's sticker (its kind's, to start with) and every place sticker to put
+ * on it instead — the ping (and the pin) lands with the one picked.
  */
 export default function GroupSendDialog({ groups, status, places, placeProblem, startGroupId, defaultGroupIds = [], categories, pins, onSend, onClose }: GroupSendDialogProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -53,7 +59,9 @@ export default function GroupSendDialog({ groups, status, places, placeProblem, 
   const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set([...defaultGroupIds, ...(startGroupId ? [startGroupId] : [])]));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [step, setStep] = useState<'place' | 'groups'>('place');
+  const [step, setStep] = useState<'place' | 'look' | 'groups'>('place');
+  // Stickers picked in 스티커 선택, by place id (kept when going back to another place).
+  const [stickers, setStickers] = useState<Readonly<Record<string, PlaceKind>>>({});
   const [placeId, setPlaceId] = useState<string | null>(null);
   // 직접 입력: picked, and the name typed for it (kept if another place is picked meanwhile).
   const [typing, setTyping] = useState(false);
@@ -69,6 +77,9 @@ export default function GroupSendDialog({ groups, status, places, placeProblem, 
   const spot = places?.here ?? null;
   const listed = places ? [...places.visited, ...places.others] : [];
   const place = typing ? (spot && typedCameraPlace(spot, typedName)) : (listed.find((p) => p.id === placeId) ?? (places && firstCameraPlace(places)));
+  // The groups hidden in 내 스티커함: a place whose own sticker is in one starts unpicked.
+  const [hiddenGroups] = useState(() => loadStickerGroupPrefs().hidden);
+  const stickerOf = (p: PlaceRef) => stickers[p.id] ?? firstSticker(p, pins.find((pin) => pin.place.id === p.id)?.place, hiddenGroups);
   // No close() in cleanup: it would fire onClose during StrictMode's check (as ConfirmDialog).
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -88,7 +99,7 @@ export default function GroupSendDialog({ groups, status, places, placeProblem, 
   const send = async () => {
     if (!place || busy) return;
     setBusy(true);
-    const failed = await onSend(ids, place, categoryOf(place));
+    const failed = await onSend(ids, { ...place, kind: stickerOf(place) ?? place.kind }, categoryOf(place));
     setBusy(false);
     if (failed) setProblem(failed);
     else dialogRef.current?.close();
@@ -101,9 +112,7 @@ export default function GroupSendDialog({ groups, status, places, placeProblem, 
         ? '그룹을 쓸 수 없어요.'
         : status === 'error' && !groups.length
           ? '그룹을 불러오지 못했어요. 잠시 뒤에 다시 시도해 주세요.'
-          : !groups.length
-            ? '아직 들어간 그룹이 없어요. We Now에서 그룹을 만들거나 초대 링크로 들어가 보세요.'
-            : null;
+          : null;
 
   /** The row's mark: its category, a button that opens the categories under the row. */
   const categoryButton = (p: PlaceRef | null, rowId: string) => {
@@ -276,7 +285,7 @@ export default function GroupSendDialog({ groups, status, places, placeProblem, 
                             onKeyDown={(event) => {
                               if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
                               event.preventDefault();
-                              if (place) setStep('groups');
+                              if (place) setStep('look');
                             }}
                           />
                         ) : (
@@ -300,7 +309,21 @@ export default function GroupSendDialog({ groups, status, places, placeProblem, 
           </div>
           <div className="ticket-dialog__stub ticket-dialog__split">
             <button onClick={() => dialogRef.current?.close()}>취소</button>
-            <button className="is-action" disabled={!place} onClick={() => setStep('groups')}>
+            <button className="is-action" disabled={!place} onClick={() => setStep('look')}>
+              다음
+            </button>
+          </div>
+        </>
+      ) : step === 'look' && place ? (
+        <>
+          <div className="ticket-dialog__main group-send__main">
+            <h3 className="group-send__title">스티커 선택</h3>
+            <p className="group-send__lead">이 장소에 붙일 스티커를 골라 주세요.</p>
+            <PingStickerPicker place={place} kind={stickerOf(place)} onPick={(kind) => setStickers((now) => ({ ...now, [place.id]: kind }))} />
+          </div>
+          <div className="ticket-dialog__stub ticket-dialog__split">
+            <button onClick={() => setStep('place')}>이전</button>
+            <button className="is-action" disabled={!stickerOf(place)} onClick={() => setStep('groups')}>
               다음
             </button>
           </div>
@@ -351,7 +374,7 @@ export default function GroupSendDialog({ groups, status, places, placeProblem, 
               disabled={busy}
               onClick={() => {
                 setProblem(null);
-                setStep('place');
+                setStep('look');
               }}
             >
               이전

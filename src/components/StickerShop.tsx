@@ -1,10 +1,13 @@
 import { Check, ChevronLeft, Clock, Menu, ShoppingBag } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { getSticker } from '../domain/decor';
 import { poiStickerUrl } from '../domain/poiAppearance';
-import { ownedThemes, ownsPack, PLACE_SET_IN_USE, PLACE_SETS, saleThemes, shopThemes, trendingThemes, type PlaceSet, type ShopTheme } from '../domain/stickerShop';
+import { ownedThemes, ownsPack, saleThemes, shopThemes, trendingThemes, type ShopTheme } from '../domain/stickerShop';
+import { arrangeSections, stickerSections, type StickerSection } from '../domain/stickerChoices';
 import { orderPackGroups, STICKER_SHEETS, themeIcon, themeIconBg, type StickerSheet } from '../domain/stickerSheets';
+import { loadStickerGroupPrefs, saveStickerGroupPrefs, type StickerGroupPrefs } from '../services/placeStickerGroupRepository';
 import CopiedPill from './CopiedPill';
+import FittedSticker from './FittedSticker';
 import StickerPackBand from './StickerPackBand';
 import StickerTryOn from './StickerTryOn';
 
@@ -20,7 +23,14 @@ function ShopPack({ sheet, width }: { sheet: StickerSheet; width: number }) {
   return (
     <span
       className="shop-pack"
-      style={{ '--sheet-w': `${PACK_LAYOUT_W}px`, zoom: width / PACK_LAYOUT_W, '--pack': sheet.color, '--pack-ink': sheet.ink } as CSSProperties}
+      style={
+        {
+          '--sheet-w': `${PACK_LAYOUT_W}px`,
+          zoom: width / PACK_LAYOUT_W,
+          '--pack': sheet.color,
+          '--pack-ink': sheet.ink,
+        } as CSSProperties
+      }
       aria-hidden
     >
       <StickerPackBand sheet={sheet} />
@@ -32,7 +42,12 @@ function ShopPack({ sheet, width }: { sheet: StickerSheet; width: number }) {
               <span
                 key={i}
                 className="shop-pack__slot"
-                style={{ left: `${slot.x * 100}%`, top: `${slot.y * 100}%`, width: `${slot.size * 100}%`, rotate: `${slot.rotate}deg` }}
+                style={{
+                  left: `${slot.x * 100}%`,
+                  top: `${slot.y * 100}%`,
+                  width: `${slot.size * 100}%`,
+                  rotate: `${slot.rotate}deg`,
+                }}
               >
                 <img src={sticker.src} alt="" draggable={false} />
               </span>
@@ -42,12 +57,6 @@ function ShopPack({ sheet, width }: { sheet: StickerSheet; width: number }) {
       </span>
     </span>
   );
-}
-
-/** A place set's tile: one of its pictures on a pale square. */
-function PlaceFace({ kind }: { kind: string }) {
-  const src = poiStickerUrl(kind as Parameters<typeof poiStickerUrl>[0]);
-  return <span className="shop-place__face">{src && <img src={src} alt="" draggable={false} />}</span>;
 }
 
 /** A theme's square, as on the sticker tool's row: its icon sticker on its colour. */
@@ -60,24 +69,27 @@ function ThemeSquare({ theme }: { theme: ShopTheme }) {
   );
 }
 
-/** The place sets as tiles, then one standing for the sets still to come. */
-function PlaceTiles({ onOpen }: { onOpen: (set: PlaceSet) => void }) {
+/**
+ * The place sticker groups on sale as tiles, then one standing for those
+ * still to come. A group is had on its own and its stickers go on any place.
+ */
+function GroupTiles({ groups, onOpen }: { groups: readonly StickerSection[]; onOpen: (group: StickerSection) => void }) {
   return (
     <>
-      {PLACE_SETS.map((set) => (
-        <button key={set.id} className="shop-place" onClick={() => onOpen(set)}>
+      {groups.map((g) => (
+        <button key={g.label} className="shop-place" onClick={() => onOpen(g)}>
           <span className="shop-place__box">
-            <PlaceFace kind="bakery" />
+            <FittedSticker kind={g.cover} />
           </span>
-          <span>{set.name}</span>
-          <small>{set.id === PLACE_SET_IN_USE ? '적용 중' : ''}</small>
+          <span>{g.label}</span>
+          <small>보유</small>
         </button>
       ))}
-      <div className="shop-place is-soon" aria-label="새 장소 스티커 세트 준비 중">
+      <div className="shop-place is-soon" aria-label="새 장소 스티커 준비 중">
         <span className="shop-place__box">
           <Clock size={24} strokeWidth={2} aria-hidden />
         </span>
-        <span>새 세트</span>
+        <span>새 스티커</span>
         <small>준비 중</small>
       </div>
     </>
@@ -125,24 +137,63 @@ function PackRowPacks({ theme }: { theme: ShopTheme }) {
   );
 }
 
-/** Height of one row of 내 팩, for working out where a dragged row lands. */
+/** A place sticker group's row head: its own sticker on a pale square, its name and how many. */
+function GroupRowHead({ section, open, onToggle }: { section: StickerSection; open: boolean; onToggle: () => void }) {
+  return (
+    <button className="shop-mine__open" aria-expanded={open} onClick={onToggle}>
+      <span className="shop-mine__square shop-mine__square--place" aria-hidden>
+        <FittedSticker kind={section.cover} />
+      </span>
+      <span className="shop-mine__text">{section.label}</span>
+    </button>
+  );
+}
+
+/** An opened group's stickers, in their fixed order. */
+function GroupRowKinds({ section }: { section: StickerSection }) {
+  return (
+    <div className="shop-mine__kinds">
+      {section.kinds.map((k) => (
+        <FittedSticker key={k} kind={k} />
+      ))}
+    </div>
+  );
+}
+
+/** Height of one row of the lists in 내 스티커함, for working out where a dragged row lands. */
 const ROW_H = 68;
 
 /**
- * 내 팩: my shown themes, each with a grip (three lines) to drag it up or down
- * — the others make way, and letting go keeps the order — and '숨기기' to move
- * it to 숨긴 팩. The last one shown can't be hidden.
+ * 내 팩 / 내 스티커: my shown rows, each with a grip (three lines) to drag it up
+ * or down — the others make way, and letting go keeps the order — and
+ * '숨기기' to hide it. The last one shown can't be hidden. A row's head opens
+ * what's in it below.
  */
-function MyPackList({ themes, onHide, onOrder }: { themes: ShopTheme[]; onHide: (name: string) => void; onOrder: (names: string[]) => void }) {
+function SortRows<T>({
+  items,
+  keyOf,
+  nameOf,
+  head,
+  body,
+  onHide,
+  onOrder,
+}: {
+  items: readonly T[];
+  keyOf: (item: T) => string;
+  nameOf: (item: T) => string;
+  head: (item: T, open: boolean, toggle: () => void) => ReactNode;
+  body: (item: T) => ReactNode;
+  onHide: (key: string) => void;
+  onOrder: (keys: string[]) => void;
+}) {
   const [drag, setDrag] = useState<{
     from: number;
     startY: number;
     dy: number;
   } | null>(null);
-  // The one theme opened to show its packs (closed while a row is dragged:
-  // the drag counts in rows of one height).
+  // The one row opened (closed while a row is dragged: the drag counts in rows of one height).
   const [open, setOpen] = useState<string | null>(null);
-  const to = drag ? Math.max(0, Math.min(themes.length - 1, drag.from + Math.round(drag.dy / ROW_H))) : -1;
+  const to = drag ? Math.max(0, Math.min(items.length - 1, drag.from + Math.round(drag.dy / ROW_H))) : -1;
   const shift = (i: number) => {
     if (!drag || i === drag.from) return 0;
     if (drag.from < i && i <= to) return -ROW_H;
@@ -151,59 +202,117 @@ function MyPackList({ themes, onHide, onOrder }: { themes: ShopTheme[]; onHide: 
   };
   const drop = () => {
     if (drag && to !== drag.from) {
-      const names = themes.map((t) => t.name);
-      names.splice(to, 0, ...names.splice(drag.from, 1));
-      onOrder(names);
+      const keys = items.map(keyOf);
+      keys.splice(to, 0, ...keys.splice(drag.from, 1));
+      onOrder(keys);
     }
     setDrag(null);
   };
   return (
     <ul className={`shop-mine shop-mine--packs ${drag ? 'is-sorting' : ''}`}>
-      {themes.map((t, i) => (
-        <li key={t.name} className={drag?.from === i ? 'is-lifted' : ''} style={{ translate: `0 ${drag?.from === i ? drag.dy : shift(i)}px` }}>
-          <div className="shop-mine__row">
-            <button
-              className="shop-mine__grip"
-              aria-label={`${t.label} 순서 바꾸기`}
-              onPointerDown={(e) => {
-                e.currentTarget.setPointerCapture(e.pointerId);
-                setOpen(null);
-                setDrag({ from: i, startY: e.clientY, dy: 0 });
-              }}
-              onPointerMove={(e) => setDrag((d) => (d ? { ...d, dy: e.clientY - d.startY } : d))}
-              onPointerUp={drop}
-              onPointerCancel={() => setDrag(null)}
-              onKeyDown={(e) => {
-                const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
-                const at = i + by;
-                if (!by || at < 0 || at >= themes.length) return;
-                e.preventDefault();
-                const names = themes.map((x) => x.name);
-                names.splice(at, 0, ...names.splice(i, 1));
-                onOrder(names);
-              }}
-            >
-              <Menu size={20} strokeWidth={2.2} aria-hidden />
-            </button>
-            <PackRowHead theme={t} open={open === t.name} onToggle={() => setOpen((o) => (o === t.name ? null : t.name))} />
-            <button className="shop-mine__hide" disabled={themes.length < 2} onClick={() => onHide(t.name)}>
-              숨기기
-            </button>
-          </div>
-          {open === t.name && <PackRowPacks theme={t} />}
-        </li>
-      ))}
+      {items.map((t, i) => {
+        const key = keyOf(t);
+        return (
+          <li
+            key={key}
+            className={drag?.from === i ? 'is-lifted' : ''}
+            style={{
+              translate: `0 ${drag?.from === i ? drag.dy : shift(i)}px`,
+            }}
+          >
+            <div className="shop-mine__row">
+              <button
+                className="shop-mine__grip"
+                aria-label={`${nameOf(t)} 순서 바꾸기`}
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  setOpen(null);
+                  setDrag({ from: i, startY: e.clientY, dy: 0 });
+                }}
+                onPointerMove={(e) => setDrag((d) => (d ? { ...d, dy: e.clientY - d.startY } : d))}
+                onPointerUp={drop}
+                onPointerCancel={() => setDrag(null)}
+                onKeyDown={(e) => {
+                  const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+                  const at = i + by;
+                  if (!by || at < 0 || at >= items.length) return;
+                  e.preventDefault();
+                  const keys = items.map(keyOf);
+                  keys.splice(at, 0, ...keys.splice(i, 1));
+                  onOrder(keys);
+                }}
+              >
+                <Menu size={20} strokeWidth={2.2} aria-hidden />
+              </button>
+              {head(t, open === key, () => setOpen((o) => (o === key ? null : key)))}
+              <button className="shop-mine__hide" disabled={items.length < 2} onClick={() => onHide(key)}>
+                숨기기
+              </button>
+            </div>
+            {open === key && body(t)}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
+/** 숨긴 팩 / 숨긴 스티커: the hidden rows, each to open or bring back with '보이기'. */
+function HiddenRows<T>({
+  items,
+  keyOf,
+  head,
+  body,
+  onShow,
+  empty,
+}: {
+  items: readonly T[];
+  keyOf: (item: T) => string;
+  head: (item: T, open: boolean, toggle: () => void) => ReactNode;
+  body: (item: T) => ReactNode;
+  onShow: (key: string) => void;
+  empty: string;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+  if (!items.length) return <p className="shop-mine__empty">{empty}</p>;
+  return (
+    <ul className="shop-mine shop-mine--packs">
+      {items.map((t) => {
+        const key = keyOf(t);
+        return (
+          <li key={key}>
+            <div className="shop-mine__row">
+              {head(t, open === key, () => setOpen((o) => (o === key ? null : key)))}
+              <button className="shop-mine__hide" onClick={() => onShow(key)}>
+                보이기
+              </button>
+            </div>
+            {open === key && body(t)}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const packHead = (t: ShopTheme, open: boolean, toggle: () => void) => <PackRowHead theme={t} open={open} onToggle={toggle} />;
+const packBody = (t: ShopTheme) => <PackRowPacks theme={t} />;
+const groupHead = (g: StickerSection, open: boolean, toggle: () => void) => <GroupRowHead section={g} open={open} onToggle={toggle} />;
+const groupBody = (g: StickerSection) => <GroupRowKinds section={g} />;
+
 const VIEW_TITLES = {
   mine: '내 스티커함',
   packs: '스티커 팩',
-  places: '장소 스티커',
+  places: '색다른 장소 스티커',
 } as const;
 
-type Detail = { kind: 'pack'; theme: ShopTheme } | { kind: 'place'; set: PlaceSet };
+/**
+ * The place sticker groups on sale. The ones that come with the app (every
+ * group so far) are mine already and not shown in the shop, like the default packs.
+ */
+const SALE_GROUPS: readonly StickerSection[] = [];
+
+type Detail = { kind: 'pack'; theme: ShopTheme } | { kind: 'group'; group: StickerSection };
 
 /**
  * The sticker shop (시안 B, 문구점 진열대), opened from the store button in
@@ -250,7 +359,29 @@ export default function StickerShop({
   const shownMine = mine.filter((t) => !hidden.includes(t.name));
   const hiddenMine = mine.filter((t) => hidden.includes(t.name));
   const [mineTab, setMineTab] = useState<'shown' | 'hidden'>('shown');
-  const [hiddenOpen, setHiddenOpen] = useState<string | null>(null);
+  // 내 스티커함's index: sticker packs or place stickers.
+  const [mineIndex, setMineIndex] = useState<'packs' | 'places'>('packs');
+  // The place sticker groups as I arranged them (스티커 선택 reads the same, this phone only).
+  const [groupPrefs, setGroupPrefs] = useState(loadStickerGroupPrefs);
+  const [groupTab, setGroupTab] = useState<'shown' | 'hidden'>('shown');
+  // 지금 뜨는 스티커: packs or place sticker groups.
+  const [rankTab, setRankTab] = useState<'packs' | 'places'>('packs');
+  const groups = useMemo(() => arrangeSections(stickerSections(), groupPrefs.order), [groupPrefs.order]);
+  const shownGroups = groups.filter((g) => !groupPrefs.hidden.includes(g.label));
+  const hiddenGroups = groups.filter((g) => groupPrefs.hidden.includes(g.label));
+  const changeGroups = (next: StickerGroupPrefs) => {
+    setGroupPrefs(next);
+    saveStickerGroupPrefs(next);
+  };
+  const toggleGroup = (label: string) => {
+    const hide = !groupPrefs.hidden.includes(label);
+    // The last group shown stays: 스티커 선택 always has something to pick.
+    if (hide && shownGroups.length < 2) return;
+    changeGroups({
+      ...groupPrefs,
+      hidden: hide ? [...groupPrefs.hidden, label] : groupPrefs.hidden.filter((l) => l !== label),
+    });
+  };
   const owns = (t: ShopTheme) => ownsPack(t.name, acquired);
   const [notice, setNotice] = useState<string | null>(null);
   const clearNotice = useCallback(() => setNotice(null), []);
@@ -299,7 +430,7 @@ export default function StickerShop({
         {detail?.kind === 'pack' ? (
           <h2>{detail.theme.label}</h2>
         ) : detail ? (
-          <h2 className="sticker-shop__title-ko">{detail.set.name}</h2>
+          <h2 className="sticker-shop__title-ko">{detail.group.label}</h2>
         ) : view === 'home' ? (
           <h2>STICKER SHOP</h2>
         ) : (
@@ -342,21 +473,22 @@ export default function StickerShop({
         </>
       ) : detail ? (
         <>
-          <div key={`place-${detail.set.id}`} className="sticker-shop__scroll">
-            <p className="shop-sheet__note">지도와 그룹 섬의 장소가 이 그림으로 보여요.</p>
+          <div key={`group-${detail.group.label}`} className="sticker-shop__scroll">
+            <p className="shop-sheet__note">이 스티커들은 어느 장소에나 붙일 수 있어요.</p>
             <div className="shop-section">
-              <h3>장소 그림</h3>
-              <small>{detail.set.kinds.length}종</small>
+              <h3>장소 스티커</h3>
             </div>
             <div className="shop-sheet__kinds">
-              {detail.set.kinds.map((k) => (
-                <PlaceFace key={k} kind={k} />
+              {detail.group.kinds.map((k) => (
+                <span key={k} className="shop-place__face">
+                  <FittedSticker kind={k} />
+                </span>
               ))}
             </div>
           </div>
           <div className="shop-detail__bar">
             <button className="shop-btn" disabled>
-              <Check size={18} strokeWidth={2.4} aria-hidden /> 적용 중
+              <Check size={18} strokeWidth={2.4} aria-hidden /> 보유 중
             </button>
           </div>
         </>
@@ -394,33 +526,63 @@ export default function StickerShop({
           </div>
 
           <div className="shop-section">
-            <h3>장소 스티커</h3>
+            <h3>색다른 장소 스티커</h3>
             <button className="shop-more" onClick={() => setView('places')}>
               더보기
             </button>
           </div>
           <div className="shop-shelf" data-swipe-keep>
-            <PlaceTiles onOpen={(set) => setDetail({ kind: 'place', set })} />
+            <GroupTiles groups={SALE_GROUPS} onOpen={(group) => setDetail({ kind: 'group', group })} />
           </div>
 
           <div className="shop-section">
             <h3>지금 뜨는 스티커</h3>
+            <span className="shop-tabs" role="tablist" aria-label="지금 뜨는 스티커 보기">
+              <button role="tab" aria-selected={rankTab === 'packs'} className={rankTab === 'packs' ? 'is-on' : ''} onClick={() => setRankTab('packs')}>
+                팩
+              </button>
+              <button role="tab" aria-selected={rankTab === 'places'} className={rankTab === 'places' ? 'is-on' : ''} onClick={() => setRankTab('places')}>
+                장소
+              </button>
+            </span>
           </div>
-          <ol className="shop-rank">
-            {trendingThemes(forSale).map((t, i) => (
-              <li key={t.name}>
-                <button className="shop-rank__row" onClick={() => setDetail({ kind: 'pack', theme: t })}>
-                  <span className={`shop-rank__no ${i < 3 ? 'is-top' : ''}`}>{i + 1}</span>
-                  <ThemeSquare theme={t} />
-                  <span className="shop-mine__text">
-                    {t.label}
-                    <small>스티커 팩</small>
-                  </span>
-                  <b className="shop-rank__own">{owns(t) ? '보유' : '무료'}</b>
-                </button>
-              </li>
-            ))}
-          </ol>
+          {rankTab === 'places' && !SALE_GROUPS.length ? (
+            <p className="shop-mine__empty">새 장소 스티커를 준비 중이에요.</p>
+          ) : rankTab === 'places' ? (
+            <ol className="shop-rank">
+              {trendingThemes(SALE_GROUPS).map((g, i) => (
+                <li key={g.label}>
+                  <button className="shop-rank__row" onClick={() => setDetail({ kind: 'group', group: g })}>
+                    <span className={`shop-rank__no ${i < 3 ? 'is-top' : ''}`}>{i + 1}</span>
+                    <span className="shop-mine__square shop-mine__square--place" aria-hidden>
+                      <FittedSticker kind={g.cover} />
+                    </span>
+                    <span className="shop-mine__text">
+                      {g.label}
+                      <small>장소 스티커</small>
+                    </span>
+                    <b className="shop-rank__own">보유</b>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <ol className="shop-rank">
+              {trendingThemes(forSale).map((t, i) => (
+                <li key={t.name}>
+                  <button className="shop-rank__row" onClick={() => setDetail({ kind: 'pack', theme: t })}>
+                    <span className={`shop-rank__no ${i < 3 ? 'is-top' : ''}`}>{i + 1}</span>
+                    <ThemeSquare theme={t} />
+                    <span className="shop-mine__text">
+                      {t.label}
+                      <small>스티커 팩</small>
+                    </span>
+                    <b className="shop-rank__own">{owns(t) ? '보유' : '무료'}</b>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
         </div>
       ) : view === 'packs' ? (
         <div key={view} className="sticker-shop__scroll">
@@ -449,58 +611,84 @@ export default function StickerShop({
       ) : view === 'places' ? (
         <div key={view} className="sticker-shop__scroll">
           <div className="shop-places">
-            <PlaceTiles onOpen={(set) => setDetail({ kind: 'place', set })} />
+            <GroupTiles groups={SALE_GROUPS} onOpen={(group) => setDetail({ kind: 'group', group })} />
           </div>
         </div>
       ) : (
         <div key={view} className="sticker-shop__scroll">
-          <div className="shop-section">
-            <h3>스티커 팩</h3>
-            <span className="shop-tabs" role="tablist" aria-label="스티커 팩 보기">
-              <button role="tab" aria-selected={mineTab === 'shown'} className={mineTab === 'shown' ? 'is-on' : ''} onClick={() => setMineTab('shown')}>
-                내 팩
-              </button>
-              <button role="tab" aria-selected={mineTab === 'hidden'} className={mineTab === 'hidden' ? 'is-on' : ''} onClick={() => setMineTab('hidden')}>
-                숨긴 팩
-              </button>
-            </span>
+          <div className="shop-index" role="tablist" aria-label="내 스티커함">
+            <button role="tab" aria-selected={mineIndex === 'packs'} className={mineIndex === 'packs' ? 'is-on' : ''} onClick={() => setMineIndex('packs')}>
+              스티커 팩
+            </button>
+            <button role="tab" aria-selected={mineIndex === 'places'} className={mineIndex === 'places' ? 'is-on' : ''} onClick={() => setMineIndex('places')}>
+              장소 스티커
+            </button>
           </div>
-          {mineTab === 'shown' ? (
-            <MyPackList themes={shownMine} onHide={onHidden} onOrder={(names) => onOrder([...names, ...hiddenMine.map((t) => t.name)])} />
-          ) : hiddenMine.length ? (
-            <ul className="shop-mine shop-mine--packs">
-              {hiddenMine.map((t) => (
-                <li key={t.name}>
-                  <div className="shop-mine__row">
-                    <PackRowHead theme={t} open={hiddenOpen === t.name} onToggle={() => setHiddenOpen((o) => (o === t.name ? null : t.name))} />
-                    <button className="shop-mine__hide" onClick={() => onHidden(t.name)}>
-                      보이기
-                    </button>
-                  </div>
-                  {hiddenOpen === t.name && <PackRowPacks theme={t} />}
-                </li>
-              ))}
-            </ul>
+          {mineIndex === 'packs' ? (
+            <>
+              <div className="shop-section">
+                <h3>스티커 팩</h3>
+                <span className="shop-tabs" role="tablist" aria-label="스티커 팩 보기">
+                  <button role="tab" aria-selected={mineTab === 'shown'} className={mineTab === 'shown' ? 'is-on' : ''} onClick={() => setMineTab('shown')}>
+                    MY
+                  </button>
+                  <button role="tab" aria-selected={mineTab === 'hidden'} className={mineTab === 'hidden' ? 'is-on' : ''} onClick={() => setMineTab('hidden')}>
+                    숨김
+                  </button>
+                </span>
+              </div>
+              {mineTab === 'shown' ? (
+                <SortRows
+                  items={shownMine}
+                  keyOf={(t) => t.name}
+                  nameOf={(t) => t.label}
+                  head={packHead}
+                  body={packBody}
+                  onHide={onHidden}
+                  onOrder={(names) => onOrder([...names, ...hiddenMine.map((t) => t.name)])}
+                />
+              ) : (
+                <HiddenRows items={hiddenMine} keyOf={(t) => t.name} head={packHead} body={packBody} onShow={onHidden} empty="숨긴 팩이 없어요." />
+              )}
+            </>
           ) : (
-            <p className="shop-mine__empty">숨긴 팩이 없어요.</p>
+            <>
+              <div className="shop-section">
+                <h3>장소 스티커</h3>
+                <span className="shop-tabs" role="tablist" aria-label="장소 스티커 보기">
+                  <button role="tab" aria-selected={groupTab === 'shown'} className={groupTab === 'shown' ? 'is-on' : ''} onClick={() => setGroupTab('shown')}>
+                    MY
+                  </button>
+                  <button
+                    role="tab"
+                    aria-selected={groupTab === 'hidden'}
+                    className={groupTab === 'hidden' ? 'is-on' : ''}
+                    onClick={() => setGroupTab('hidden')}
+                  >
+                    숨김
+                  </button>
+                </span>
+              </div>
+              {groupTab === 'shown' ? (
+                <SortRows
+                  items={shownGroups}
+                  keyOf={(g) => g.label}
+                  nameOf={(g) => g.label}
+                  head={groupHead}
+                  body={groupBody}
+                  onHide={toggleGroup}
+                  onOrder={(labels) =>
+                    changeGroups({
+                      ...groupPrefs,
+                      order: [...labels, ...hiddenGroups.map((g) => g.label)],
+                    })
+                  }
+                />
+              ) : (
+                <HiddenRows items={hiddenGroups} keyOf={(g) => g.label} head={groupHead} body={groupBody} onShow={toggleGroup} empty="숨긴 스티커가 없어요." />
+              )}
+            </>
           )}
-          <div className="shop-section">
-            <h3>장소 스티커</h3>
-          </div>
-          <ul className="shop-mine">
-            {PLACE_SETS.map((set) => (
-              <li key={set.id}>
-                <span className="shop-place__box shop-place__box--small">
-                  <PlaceFace kind="cafe" />
-                </span>
-                <span className="shop-mine__text">
-                  {set.name}
-                  <small>{set.kinds.length}종</small>
-                </span>
-                <span className="shop-radio is-on" role="radio" aria-checked aria-label={`${set.name} 쓰는 중`} />
-              </li>
-            ))}
-          </ul>
         </div>
       )}
 

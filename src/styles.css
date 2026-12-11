@@ -3107,16 +3107,21 @@ button:disabled {
   outline-offset: -2px;
 }
 
-.shop-place__box--small {
-  width: 52px;
-  height: 52px;
-  border-radius: 12px;
-}
-
 .shop-place__face {
   display: block;
   width: 72%;
   aspect-ratio: 1;
+}
+
+/* A place sticker group's own sticker on its tile, and each sticker on its page. */
+.shop-place__box .ping-stickers__art {
+  width: 58px;
+  height: 58px;
+}
+
+.shop-place__face .ping-stickers__art {
+  width: 100%;
+  height: 100%;
 }
 
 .shop-place__face img {
@@ -3285,6 +3290,60 @@ button:disabled {
   font-size: 14px;
 }
 
+/* 내 스티커함's index: 스티커 팩 | 장소 스티커, the open one underlined like the route folder tabs. */
+.shop-index {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  padding: 0 18px;
+  background: var(--bg);
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+
+.sticker-shop .shop-index button {
+  flex: 1;
+  min-height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  --icon-ink: var(--muted);
+  font-size: 15px;
+  box-shadow: inset 0 -3px 0 transparent;
+}
+
+.sticker-shop .shop-index button.is-on {
+  color: var(--text);
+  --icon-ink: var(--icon);
+  box-shadow: inset 0 -3px 0 var(--accent);
+}
+
+/* A place sticker group's square: its own sticker on a pale tile. */
+.shop-mine__square--place {
+  background: var(--surface-2);
+}
+
+.shop-mine__square--place .ping-stickers__art {
+  width: 40px;
+  height: 40px;
+}
+
+/* An opened group's stickers, in their fixed order. */
+.shop-mine__kinds {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px 4px;
+  margin: 0 0 8px;
+  padding: 2px 18px 10px 62px;
+}
+
+.shop-mine__kinds .ping-stickers__art {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
 /* 내 팩 / 숨긴 팩, at the right of the 스티커 팩 heading. */
 .shop-tabs {
   display: inline-flex;
@@ -3336,19 +3395,6 @@ button:disabled {
   display: block;
   color: var(--muted);
   font-size: 12px;
-}
-
-.shop-radio {
-  flex: none;
-  width: 22px;
-  height: 22px;
-  margin: 0 11px;
-  border: 2px solid var(--accent-soft);
-  border-radius: 50%;
-}
-
-.shop-radio.is-on {
-  border: 7px solid var(--accent);
 }
 
 /* The bottom sheet for a pack or a place set. */
@@ -5872,6 +5918,224 @@ button:disabled {
   box-shadow:
     0 0 0 2px var(--surface),
     0 0 0 4px var(--accent);
+}
+
+/* 스티커 선택: the place's sticker big over its name, then every place sticker by group. */
+.ping-stickers {
+  display: grid;
+  gap: 10px;
+}
+
+.ping-stickers__preview {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 12px 12px;
+  border-radius: 18px;
+  background: var(--surface-2);
+}
+
+/* A sticker fitted whole in its square (fitSticker); the thin white cut line is
+   on the unscaled box, so it's the same width at every sticker's own scale. */
+.ping-stickers__art {
+  display: block;
+  width: 40px;
+  height: 40px;
+  --edge-w: 0.8px;
+  filter: drop-shadow(var(--edge-w) 0 0 var(--sticker-edge)) drop-shadow(calc(var(--edge-w) * -1) 0 0 var(--sticker-edge))
+    drop-shadow(0 var(--edge-w) 0 var(--sticker-edge)) drop-shadow(0 calc(var(--edge-w) * -1) 0 var(--sticker-edge));
+}
+
+.ping-stickers__art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: translate(var(--fit-x, 0), var(--fit-y, 0)) scale(var(--fit-scale, 1));
+}
+
+.ping-stickers__big .ping-stickers__art {
+  width: 76px;
+  height: 76px;
+  --edge-w: 1.2px;
+}
+
+.ping-stickers__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ping-stickers__chips {
+  display: flex;
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 2px 16px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ping-stickers__chips::-webkit-scrollbar {
+  display: none;
+}
+
+/* The filter chips: rounded squares like the sticker tool's theme squares.
+   Not picked: no tile, greyed out; picked: in colour on a pale tile. */
+.ping-stickers__chip {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--muted);
+  --icon-ink: var(--muted);
+  font: inherit;
+  touch-action: manipulation;
+}
+
+.ping-stickers__chip .ping-stickers__art {
+  width: 32px;
+  height: 32px;
+  --edge-w: 0.7px;
+  filter: grayscale(0.9) opacity(0.55) drop-shadow(var(--edge-w) 0 0 var(--sticker-edge))
+    drop-shadow(calc(var(--edge-w) * -1) 0 0 var(--sticker-edge)) drop-shadow(0 var(--edge-w) 0 var(--sticker-edge))
+    drop-shadow(0 calc(var(--edge-w) * -1) 0 var(--sticker-edge));
+}
+
+.ping-stickers__chip:active {
+  scale: 0.92;
+}
+
+.ping-stickers__chip.is-on {
+  background: var(--accent-soft);
+  color: var(--text);
+  --icon-ink: var(--star);
+}
+
+.ping-stickers__chip.is-on .ping-stickers__art {
+  filter: drop-shadow(var(--edge-w) 0 0 var(--sticker-edge)) drop-shadow(calc(var(--edge-w) * -1) 0 0 var(--sticker-edge))
+    drop-shadow(0 var(--edge-w) 0 var(--sticker-edge)) drop-shadow(0 calc(var(--edge-w) * -1) 0 var(--sticker-edge));
+}
+
+.ping-stickers__all {
+  font-family: 'Bebas Neue', 'Oswald', sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+
+/* ALL and ★ greyed out like the sticker chips until picked. */
+.ping-stickers__chip:not(.is-on) .ping-stickers__all,
+.ping-stickers__chip:not(.is-on) .ping-stickers__fav {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+
+.ping-stickers__chip.is-on .ping-stickers__all {
+  opacity: 1;
+}
+
+.ping-stickers__chip.is-on .ping-stickers__fav {
+  fill: currentColor;
+}
+
+.ping-stickers__chip.is-on .ping-stickers__fav,
+.ping-stickers__chip.is-on .ping-stickers__fav * {
+  color: var(--star);
+}
+
+/* No sticker picked yet: an empty dashed square where it will go. */
+.ping-stickers__none {
+  display: block;
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+  outline: 2px dashed var(--accent-soft);
+  outline-offset: -2px;
+}
+
+/* The big sticker's star: 즐겨찾기, gold and filled once on — just off its top right corner. */
+.ping-stickers__big {
+  position: relative;
+}
+
+.ping-stickers .ping-stickers__star {
+  position: absolute;
+  top: -12px;
+  left: calc(100% - 2px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  --icon-ink: var(--muted);
+  touch-action: manipulation;
+}
+
+.ping-stickers .ping-stickers__star.is-on {
+  color: var(--star);
+  --icon-ink: var(--star);
+}
+
+.ping-stickers__star.is-on svg {
+  fill: currentColor;
+  animation: pop-in 0.26s var(--pop-ease) both;
+}
+
+.ping-stickers__empty {
+  margin: 24px 12px;
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.ping-stickers__grid {
+  position: relative;
+  height: min(260px, 34dvh);
+  overflow-x: hidden;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+
+.ping-stickers__section + .ping-stickers__section {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ping-stickers__row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.ping-stickers__opt {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+}
+
+.ping-stickers__opt.is-on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 /* TODAY in 그룹에 보내기: always sent to, so 기본 where the others' checks are. */

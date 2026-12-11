@@ -1,4 +1,3 @@
-import { APPROVED_POI_STICKERS } from './poiStickerKinds';
 import { packGroups, type StickerSheet } from './stickerSheets';
 
 /**
@@ -67,21 +66,6 @@ export const TRENDING_COUNT = 5;
 export function trendingThemes<T>(themes: readonly T[]): T[] {
   return themes.slice(0, TRENDING_COUNT);
 }
-
-/** A place sticker set: one picture per place kind, all in one style. */
-export interface PlaceSet {
-  id: string;
-  name: string;
-  kinds: readonly string[];
-}
-
-export const PLACE_SETS: readonly PlaceSet[] = [{ id: 'base', name: '기본 장소', kinds: APPROVED_POI_STICKERS }];
-
-/** The set the map wears (only one exists so far). */
-export const PLACE_SET_IN_USE = PLACE_SETS[0].id;
-
-/** A few kinds that stand for a set on its tile and card. */
-export const PLACE_SET_FACES = ['cafe', 'bakery', 'park', 'restaurant', 'convenience', 'library'] as const;
 
 /**
  * The themes the sticker tool shows: those I didn't switch off in 내 스티커함.
