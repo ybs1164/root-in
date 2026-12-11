@@ -5874,6 +5874,117 @@ button:disabled {
     0 0 0 4px var(--accent);
 }
 
+/* 스티커 선택: the place's sticker big over its name, then every place sticker by group. */
+.ping-stickers {
+  display: grid;
+  gap: 10px;
+}
+
+.ping-stickers__preview {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 14px 12px 12px;
+  border-radius: 18px;
+  background: var(--surface-2);
+}
+
+.ping-stickers__big .place-sticker {
+  width: 76px;
+  height: 76px;
+  margin: 0;
+  translate: none;
+}
+
+.ping-stickers__big .place-sticker img {
+  filter: drop-shadow(2.5px 0 0 var(--sticker-edge)) drop-shadow(-2.5px 0 0 var(--sticker-edge))
+    drop-shadow(0 2.5px 0 var(--sticker-edge)) drop-shadow(0 -2.5px 0 var(--sticker-edge)) drop-shadow(0 3px 4px var(--sticker-shadow));
+}
+
+.ping-stickers__name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ping-stickers__chips {
+  display: flex;
+  gap: 6px;
+  margin: 0 -16px;
+  padding: 2px 16px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ping-stickers__chips::-webkit-scrollbar {
+  display: none;
+}
+
+.ping-stickers__chip {
+  flex: none;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font: inherit;
+  font-size: 13px;
+}
+
+.ping-stickers__chip.is-on {
+  background: var(--accent);
+  color: var(--on-accent);
+  --icon-ink: var(--on-accent-icon);
+}
+
+.ping-stickers__grid {
+  position: relative;
+  max-height: min(260px, 34dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ping-stickers__head {
+  margin: 6px 4px 4px;
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.ping-stickers__row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+
+.ping-stickers__opt {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+}
+
+.ping-stickers__opt .place-sticker {
+  width: 40px;
+  height: 40px;
+  margin: 0;
+  translate: none;
+}
+
+.ping-stickers__opt.is-on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
 /* TODAY in 그룹에 보내기: always sent to, so 기본 where the others' checks are. */
 .group-send__default {
   flex: none;

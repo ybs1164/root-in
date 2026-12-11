@@ -19,7 +19,7 @@ interface CameraShot {
   pins: Pin[];
   /** Pins a place in a category (null when it can't); changes a pin's category. */
   savePin: (place: PlaceRef, categoryId: string) => { pin: Pin } | null;
-  updatePin: (id: string, patch: { categoryId: string }) => void;
+  updatePin: (id: string, patch: { categoryId?: string; place?: PlaceRef }) => void;
   /** Sends the photo with a ping of the place to those groups; how many took it. */
   sendPhoto: (groupIds: string[], ping: { day: string; at: string; center: [number, number]; name: string }, photo: string) => Promise<number>;
   notify: (text: string) => void;
@@ -87,8 +87,11 @@ export function useCameraShot({ here, excluded, searchService, pins, savePin, up
   const pinIn = (place: PlaceRef, categoryId: string): Pin | undefined => {
     const pin = pins.find((p) => p.place.id === place.id);
     if (pin) {
-      if (pin.categoryId !== categoryId) updatePin(pin.id, { categoryId });
-      return pin;
+      // The sticker picked in 스티커 선택 (the place's kind) goes on my pin too.
+      const kind = place.kind ?? pin.place.kind;
+      const patch = { ...(pin.categoryId !== categoryId ? { categoryId } : {}), ...(kind !== pin.place.kind ? { place: { ...pin.place, kind } } : {}) };
+      if (Object.keys(patch).length) updatePin(pin.id, patch);
+      return patch.place ? { ...pin, place: patch.place } : pin;
     }
     if (categoryId === UNCATEGORIZED.id) return undefined;
     return savePin(place, categoryId)?.pin;
