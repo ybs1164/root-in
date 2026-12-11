@@ -7,6 +7,9 @@ import { SHEET_PULL, SWIPE, swipeCommits } from '../domain/appTabs';
 import StickerPackBand from './StickerPackBand';
 import StickerShop from './StickerShop';
 import { loadPackOrder, savePackOrder } from '../services/stickerPackOrderRepository';
+import { loadHiddenPacks, saveHiddenPacks } from '../services/stickerPackHiddenRepository';
+import { loadAcquiredPacks, saveAcquiredPacks } from '../services/stickerPackOwnedRepository';
+import { acquirePack, ownedThemes, shownThemes, toggleHidden } from '../domain/stickerShop';
 import { listInk, orderPackGroups, packGroups, peelFold, squareTarget, themeIcon, themeIconBg, STICKER_SHEETS, type PeelFold, type SheetSlot, type StickerDrop, type StickerSheet } from '../domain/stickerSheets';
 
 /** Less movement than this is a tap on a sticker, not a pull (px). */
@@ -215,7 +218,12 @@ export default function StickerSheets({
   // stickers under the sheet) can be reached; only a tap on it brings it back.
   const [peek, setPeekState] = useState(false);
   const [order, setOrder] = useState(loadPackOrder);
-  const themes = useMemo(() => orderPackGroups(packGroups(sheets), order), [sheets, order]);
+  const [hidden, setHidden] = useState(loadHiddenPacks);
+  const [acquired, setAcquired] = useState(loadAcquiredPacks);
+  // Only the themes I have: the defaults and those got from the shop.
+  const allThemes = useMemo(() => ownedThemes(orderPackGroups(packGroups(sheets), order), acquired), [sheets, order, acquired]);
+  // Themes switched off in the shop's 내 스티커함 leave the row (never all of them).
+  const themes = useMemo(() => shownThemes(allThemes, hidden), [allThemes, hidden]);
   const [shop, setShop] = useState(false);
   // The theme's packs as a list in the big pack's place (the squares stay):
   // how the tool opens, and again on its square tapped twice or the pack's
@@ -250,6 +258,15 @@ export default function StickerSheets({
   const alone = !!sheet && sheets.filter((s) => s.name === sheet.name).length < 2;
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  // The theme in use was switched off: open on the first one still shown.
+  useEffect(() => {
+    const first = themes[0]?.packs[0];
+    if (!sheet || !first || themes.some((g) => g.name === sheet.name)) return;
+    setIndex(first.index);
+    setFrom(null);
+    setListed(true);
+  }, [themes, sheet]);
 
   // Keep the shown theme's square whole in its row (not half under the fade at either end).
   useEffect(() => {
@@ -837,7 +854,31 @@ export default function StickerSheets({
           )}
       </div>
       {/* On the body, over everything the tool sits under (TODAY's ‹ included). */}
-      {shop && createPortal(<StickerShop onClose={() => setShop(false)} />, document.body)}
+      {shop &&
+        createPortal(
+          <StickerShop
+            sheets={sheets}
+            hidden={hidden}
+            acquired={acquired}
+            order={order}
+            onOrder={(names) => {
+              setOrder(names);
+              savePackOrder(names);
+            }}
+            onAcquire={(name) => {
+              const next = acquirePack(acquired, name);
+              setAcquired(next);
+              saveAcquiredPacks(next);
+            }}
+            onHidden={(name) => {
+              const next = toggleHidden(hidden, name, allThemes.map((g) => g.name));
+              setHidden(next);
+              saveHiddenPacks(next);
+            }}
+            onClose={() => setShop(false)}
+          />,
+          document.body,
+        )}
     </>
   );
 }
