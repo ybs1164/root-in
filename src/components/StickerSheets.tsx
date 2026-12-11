@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Store } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Settings, Star, Store } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { getSticker } from '../domain/decor';
@@ -7,6 +7,8 @@ import { SHEET_PULL, SWIPE, swipeCommits } from '../domain/appTabs';
 import StickerPackBand from './StickerPackBand';
 import StickerShop from './StickerShop';
 import { loadPackOrder, savePackOrder } from '../services/stickerPackOrderRepository';
+import { loadFavoritePacks, saveFavoritePacks } from '../services/stickerPackFavoriteRepository';
+import { loadLastPack, saveLastPack } from '../services/stickerPackLastRepository';
 import { loadHiddenPacks, saveHiddenPacks } from '../services/stickerPackHiddenRepository';
 import { loadAcquiredPacks, saveAcquiredPacks } from '../services/stickerPackOwnedRepository';
 import { acquirePack, ownedThemes, shownThemes, toggleHidden } from '../domain/stickerShop';
@@ -140,12 +142,37 @@ function drawPeel(canvas: HTMLCanvasElement, p: Peel, fold: PeelFold | null) {
  * band colour when that ink is white), a
  * peek at its stickers), in the big pack's place. A row puts that pack up.
  */
-function ThemePackList({ sheets, current, onPick }: { sheets: StickerSheet[]; current: number; onPick: (index: number) => void }) {
+function ThemePackList({
+  sheets,
+  current,
+  onPick,
+  only,
+}: {
+  sheets: StickerSheet[];
+  current: number;
+  onPick: (index: number) => void;
+  /** These packs (by index) instead of the current one's theme: the starred ones. */
+  only?: readonly number[];
+}) {
   const name = sheets[current]?.name;
-  const packs = sheets.flatMap((sheet, index) => (sheet.name === name ? [{ sheet, index }] : []));
+  const packs = only
+    ? only.flatMap((index) => (sheets[index] ? [{ sheet: sheets[index], index }] : []))
+    : sheets.flatMap((sheet, index) => (sheet.name === name ? [{ sheet, index }] : []));
+  if (only && !packs.length)
+    return (
+      <div className="sticker-list__rows sticker-list__rows--empty">
+        <p className="sticker-list__empty">
+          팩 오른쪽 위 <Star size={15} strokeWidth={2.2} aria-hidden /> 를 눌러
+          <br />
+          자주 쓰는 팩을 모아 보세요.
+        </p>
+      </div>
+    );
   return (
-    <div className="sticker-list__rows" role="list" aria-label={`${sheets[current]?.label ?? name} 팩 목록`}>
-      {packs.map(({ sheet, index }, n) => {
+    <div className="sticker-list__rows" role="list" aria-label={only ? '즐겨찾기 팩 목록' : `${sheets[current]?.label ?? name} 팩 목록`}>
+      {packs.map(({ sheet, index }) => {
+        // Its number within its own theme (a starred list mixes themes).
+        const n = sheets.slice(0, index).filter((s) => s.name === sheet.name).length;
         const [first, ...rest] = sheet.slots.map((sl) => getSticker(sl.stickerId)).filter((st) => !!st);
         const on = index === current;
         return (
@@ -208,7 +235,13 @@ export default function StickerSheets({
   /** The packs to show (the pack editor's try-out passes its own). */
   sheets?: StickerSheet[];
 }) {
-  const [index, setIndex] = useState(0);
+  // Opens on the pack a sticker was last taken from, that pack itself (not its theme's list).
+  const [lastPack] = useState(() => {
+    const id = loadLastPack();
+    const at = id ? sheets.findIndex((s) => s.id === id) : -1;
+    return at >= 0 ? at : null;
+  });
+  const [index, setIndex] = useState(lastPack ?? 0);
   const [from, setFrom] = useState<'next' | 'prev' | null>(null);
   // The one spot peeled off (its faint mark shows): every sticker is back when the pack comes up again.
   const [taken, setTaken] = useState<string | null>(null);
@@ -220,16 +253,22 @@ export default function StickerSheets({
   const [order, setOrder] = useState(loadPackOrder);
   const [hidden, setHidden] = useState(loadHiddenPacks);
   const [acquired, setAcquired] = useState(loadAcquiredPacks);
+  // Single packs starred, and whether the row's star square (them, gathered) is the one in use.
+  const [favorites, setFavorites] = useState(loadFavoritePacks);
+  const [favMode, setFavMode] = useState(false);
   // Only the themes I have: the defaults and those got from the shop.
   const allThemes = useMemo(() => ownedThemes(orderPackGroups(packGroups(sheets), order), acquired), [sheets, order, acquired]);
   // Themes switched off in the shop's 내 스티커함 leave the row (never all of them).
   const themes = useMemo(() => shownThemes(allThemes, hidden), [allThemes, hidden]);
-  const [shop, setShop] = useState(false);
+  // The shop and the page it opens on (its home, or straight to 내 스티커함).
+  const [shop, setShop] = useState<'home' | 'mine' | null>(null);
   // The theme's packs as a list in the big pack's place (the squares stay):
   // how the tool opens, and again on its square tapped twice or the pack's
   // band tapped, until a pack is picked (or the square is tapped once more).
-  const [listed, setListed] = useState(true);
+  const [listed, setListed] = useState(lastPack === null);
   const squares = useRef<HTMLDivElement | null>(null);
+  /** Where a press on the row began (and how far it was scrolled): a swipe through it isn't a tap. */
+  const rowPress = useRef<{ x: number; scroll: number } | null>(null);
   const [squareLift, setSquareLift] = useState<SquareLift | null>(null);
   const squareLiftRef = useRef<SquareLift | null>(null);
   squareLiftRef.current = squareLift;
@@ -255,7 +294,18 @@ export default function StickerSheets({
   const count = sheets.length;
   const sheet = sheets[Math.min(index, count - 1)];
   /** One pack in the theme: nothing for `<` `>` to page to. */
-  const alone = !!sheet && sheets.filter((s) => s.name === sheet.name).length < 2;
+  /** The starred packs still around, as indices, in the order of the packs. */
+  const favIndices = useMemo(() => sheets.flatMap((s, i) => (favorites.includes(s.id) ? [i] : [])), [sheets, favorites]);
+  /** What `<` `>` page through: the starred packs, or the shown pack's theme. */
+  const paging = favMode ? favIndices : sheets.flatMap((s, i) => (s.name === sheet?.name ? [i] : []));
+  const alone = !!sheet && paging.length < 2;
+  const starred = !!sheet && favorites.includes(sheet.id);
+  const toggleStar = () => {
+    if (!sheet) return;
+    const next = starred ? favorites.filter((id) => id !== sheet.id) : [...favorites, sheet.id];
+    setFavorites(next);
+    saveFavoritePacks(next);
+  };
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
@@ -361,10 +411,12 @@ export default function StickerSheets({
       cancelAnimationFrame(frame.current);
       end();
     }
-    const theme = sheets.flatMap((s, i) => (s.name === sheet.name ? [i] : []));
+    const theme = paging;
     if (theme.length < 2) return;
-    const at = Math.max(0, theme.indexOf(index));
-    setIndex(theme[(at + by + theme.length) % theme.length]);
+    // Unstarred while shown, it's no longer in the starred run: step from where it was.
+    const at = theme.indexOf(index);
+    const start = at >= 0 ? at : Math.max(0, theme.findIndex((i) => i > index)) - (by > 0 ? 1 : 0);
+    setIndex(theme[(((start + by) % theme.length) + theme.length) % theme.length]);
     setFrom(by > 0 ? 'next' : 'prev');
   };
   useEffect(() => {
@@ -395,6 +447,15 @@ export default function StickerSheets({
     document.addEventListener('pointerdown', tuck, true);
     return () => document.removeEventListener('pointerdown', tuck, true);
   }, [peek]);
+
+  /** Sticks one on, and keeps this pack as the one to open on next time. */
+  const placed = (drop: StickerDrop) => {
+    onPlace(drop);
+    if (sheet) saveLastPack(sheet.id);
+  };
+  /** A theme's (or the starred run's) pack to jump to: the last one used in it, else its first. */
+  const lastUsed = useRef<Record<string, number>>({});
+  if (sheet) lastUsed.current[favMode ? '\u2605' : sheet.name] = index;
 
   /** Shows pack `i`; `list` opens on its theme's list of packs instead of the pack itself. */
   const pickPack = (i: number, list = false) => {
@@ -461,7 +522,7 @@ export default function StickerSheets({
   /** Stick a carried sticker down where it is now (or put it back), for a hold whose release went missing. */
   const finish = (p: Peel) => {
     if (p.phase === 'free' && !p.released) {
-      onPlace({ stickerId: p.stickerId, at: { x: p.cx + p.dx, y: p.cy + p.dy }, width: p.width, rotate: p.rotate });
+      placed({ stickerId: p.stickerId, at: { x: p.cx + p.dx, y: p.cy + p.dy }, width: p.width, rotate: p.rotate });
       setTaken(p.key);
     }
     cancelAnimationFrame(frame.current);
@@ -573,7 +634,7 @@ export default function StickerSheets({
     const box = sheetEl.current?.getBoundingClientRect();
     const onSheet = !!box && e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
     if (!cancelled && !onSheet) {
-      onPlace({ stickerId: p.stickerId, at: { x: p.cx + p.dx, y: p.cy + p.dy }, width: p.width, rotate: p.rotate });
+      placed({ stickerId: p.stickerId, at: { x: p.cx + p.dx, y: p.cy + p.dy }, width: p.width, rotate: p.rotate });
       setTaken(p.key);
     }
     end();
@@ -585,7 +646,7 @@ export default function StickerSheets({
       return;
     }
     if (taken === slotKey(i)) return;
-    onPlace({ stickerId: slot.stickerId, rotate: slot.rotate });
+    placed({ stickerId: slot.stickerId, rotate: slot.rotate });
     setTaken(slotKey(i));
     setPeek(true);
   };
@@ -739,15 +800,53 @@ export default function StickerSheets({
         />
       )}
       <div ref={sheetsEl} className={`sticker-sheets ${peek ? 'is-peek' : ''}`}>
-        <div className="sticker-sheets__head">
-          <button className="sticker-sheets__shop" aria-label="스티커 상점" onClick={() => setShop(true)}>
+        <div
+          className="sticker-sheets__head"
+          // Tucked down, the row stays live (it scrolls sideways); a press on
+          // it brings the pack up, and on the square in use does only that.
+          onPointerDownCapture={(e) => {
+            rowPress.current = { x: e.clientX, scroll: squares.current?.scrollLeft ?? 0 };
+          }}
+          onClickCapture={(e) => {
+            // The end of a sideways swipe through the row is no press on what it ended on.
+            const press = rowPress.current;
+            rowPress.current = null;
+            if (press && (Math.abs(e.clientX - press.x) > 8 || Math.abs((squares.current?.scrollLeft ?? 0) - press.scroll) > 2)) {
+              e.stopPropagation();
+              e.preventDefault();
+              return;
+            }
+            if (!peek) return;
+            setPeek(false);
+            if ((e.target as Element).closest('.sticker-sheets__theme.is-on')) e.stopPropagation();
+          }}
+        >
+          <button className="sticker-sheets__shop" aria-label="스티커 상점" onClick={() => setShop('home')}>
             <Store size={22} strokeWidth={2.2} aria-hidden />
           </button>
           <div ref={squares} className={`sticker-sheets__themes ${squareLift ? 'is-dragging' : ''}`} data-swipe-keep>
+            {/* First in the row: the starred packs, from any theme. */}
+            <button
+              className={`sticker-sheets__theme sticker-sheets__fav ${favMode ? 'is-on' : ''}`}
+              aria-label="즐겨찾기 팩"
+              aria-pressed={favMode}
+              aria-expanded={favMode ? listed : undefined}
+              onClick={() => {
+                if (favMode) return setListed((v) => !v);
+                setFavMode(true);
+                // Straight to a starred pack (the one last shown here); with none, the hint.
+                const back = lastUsed.current['\u2605'];
+                const to = back !== undefined && favIndices.includes(back) ? back : favIndices[0];
+                if (to === undefined) return setListed(true);
+                pickPack(to);
+              }}
+            >
+              <Star size={26} strokeWidth={2.2} aria-hidden />
+            </button>
             {themes.map((g, i) => {
               const first = g.packs[0];
               const icon = getSticker(themeIcon(g.packs.map((p) => p.sheet)) ?? '');
-              const on = g.name === sheet.name;
+              const on = !favMode && g.name === sheet.name;
               return (
                 <button
                   key={g.name}
@@ -761,19 +860,25 @@ export default function StickerSheets({
                   onContextMenu={(e) => e.preventDefault()}
                   onClick={() => {
                     if (squareDropped.current || !first) return;
-                    if (on) setListed((v) => !v);
-                    // Another theme opens on its list of packs first.
-                    else pickPack(first.index, true);
+                    if (on) return setListed((v) => !v);
+                    setFavMode(false);
+                    // Another theme opens straight on a pack: the one last shown in it, else its first.
+                    const back = lastUsed.current[g.name];
+                    pickPack(back !== undefined && sheets[back]?.name === g.name ? back : first.index);
                   }}
                 >
                   {icon && <img src={icon.src} alt="" draggable={false} />}
                 </button>
               );
             })}
+            {/* At the row's end: straight to 내 스티커함, to hide or reorder these. */}
+            <button className="sticker-sheets__mine" aria-label="내 스티커함" onClick={() => setShop('mine')}>
+              <Settings size={24} strokeWidth={2.2} aria-hidden />
+            </button>
           </div>
         </div>
         {listed ? (
-          <ThemePackList sheets={sheets} current={index} onPick={pickPack} />
+          <ThemePackList sheets={sheets} current={index} onPick={pickPack} only={favMode ? favIndices : undefined} />
         ) : (
         <div className="sticker-sheets__row" style={{ '--pack': sheet.color } as CSSProperties}>
           <button className="sticker-sheets__step" aria-label="이전 스티커 한 장" disabled={alone} onClick={() => step(-1)}>
@@ -802,6 +907,19 @@ export default function StickerSheets({
             }}
           >
             <StickerPackBand sheet={sheet} />
+            <button
+              className={`sticker-sheet__star ${starred ? 'is-on' : ''}`}
+              aria-label={starred ? '즐겨찾기에서 빼기' : '즐겨찾기에 담기'}
+              aria-pressed={starred}
+              // Not a press on the pack: no tuck, no pull, no paging.
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleStar();
+              }}
+            >
+              <Star key={String(starred)} size={24} strokeWidth={2.2} fill={starred ? 'currentColor' : 'none'} aria-hidden />
+            </button>
             <div className="sticker-sheet__body">
               {sheet.slots.map((slot, i) => {
                 const sticker = getSticker(slot.stickerId);
@@ -858,6 +976,7 @@ export default function StickerSheets({
         createPortal(
           <StickerShop
             sheets={sheets}
+            startView={shop}
             hidden={hidden}
             acquired={acquired}
             order={order}
@@ -875,7 +994,7 @@ export default function StickerSheets({
               setHidden(next);
               saveHiddenPacks(next);
             }}
-            onClose={() => setShop(false)}
+            onClose={() => setShop(null)}
           />,
           document.body,
         )}

@@ -2438,16 +2438,18 @@ button:disabled {
   }
 }
 
-/* Tucked down, the band's surroundings bring it back up: edge to edge,
-   from 40px above the band to the bottom of the screen (an invisible button
-   over it, outside the sheet's moving box so it stays put). */
+/* Tucked down, the 40px above the row of themes brings the pack back up:
+   edge to edge (an invisible button, outside the sheet's moving box so it
+   stays put). */
 .sticker-sheets__catch {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 0;
+  /* Down to the top of the row of themes, not over it: that row still scrolls
+     sideways and its squares are pressed straight (StickerSheets raises the pack). */
+  bottom: calc(66px + var(--safe-bottom) + 22px);
   z-index: 1;
-  height: calc(66px + 40px + var(--safe-bottom) + 22px);
+  height: 40px;
   padding: 0;
   border: 0;
   background: none;
@@ -2538,6 +2540,25 @@ button:disabled {
 
 .sticker-sheets__theme:active,
 .sticker-sheets__shop:active {
+  scale: 0.92;
+}
+
+/* The settings at the end of the squares: just the icon, no tile. */
+.sticker-sheets .sticker-sheets__mine {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--icon);
+  --icon-ink: var(--icon);
+  touch-action: manipulation;
+}
+
+.sticker-sheets__mine:active {
   scale: 0.92;
 }
 
@@ -3558,6 +3579,69 @@ button:disabled {
 
 .sticker-sheets__step:disabled {
   visibility: hidden;
+}
+
+/* The pack's star, out by its top right corner (over the > arrow): fills in once starred. */
+.sticker-sheets .sticker-sheet__star {
+  position: absolute;
+  top: 2px;
+  right: -48px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  --icon-ink: var(--muted);
+  touch-action: manipulation;
+}
+
+.sticker-sheets .sticker-sheet__star.is-on {
+  color: var(--star);
+  --icon-ink: var(--star);
+}
+
+.sticker-sheet__star.is-on svg {
+  animation: pop-in 0.26s var(--pop-ease) both;
+}
+
+.sticker-sheets.is-peek .sticker-sheet__star {
+  visibility: hidden;
+}
+
+/* The starred packs' square: a star on a pale tile, gold once it's the one in use. */
+.sticker-sheets .sticker-sheets__fav {
+  background: var(--surface-2);
+  color: var(--muted);
+  --icon-ink: var(--muted);
+}
+
+.sticker-sheets .sticker-sheets__fav.is-on {
+  color: var(--star);
+  --icon-ink: var(--star);
+}
+
+.sticker-sheets__fav.is-on svg {
+  fill: currentColor;
+}
+
+.sticker-list__rows--empty {
+  display: grid;
+  place-items: center;
+}
+
+.sticker-list__empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.sticker-list__empty svg {
+  vertical-align: -2px;
 }
 
 .sticker-sheet__body {

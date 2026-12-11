@@ -224,10 +224,13 @@ export default function StickerShop({
   onAcquire,
   order,
   onOrder,
+  startView = 'home',
   sheets = STICKER_SHEETS,
 }: {
   /** The themes in the order I put them (the sticker tool's squares follow it). */
   order: readonly string[];
+  /** The page it opens on. */
+  startView?: 'home' | 'mine';
   onOrder: (names: string[]) => void;
   onClose: () => void;
   /** Themes got from the shop (the defaults are mine anyway). */
@@ -251,14 +254,15 @@ export default function StickerShop({
   const owns = (t: ShopTheme) => ownsPack(t.name, acquired);
   const [notice, setNotice] = useState<string | null>(null);
   const clearNotice = useCallback(() => setNotice(null), []);
-  const [view, setView] = useState<'home' | 'mine' | 'packs' | 'places'>('home');
+  const [view, setView] = useState<'home' | 'mine' | 'packs' | 'places'>(startView);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [banner, setBanner] = useState(0);
   const bannerRow = useRef<HTMLDivElement | null>(null);
 
   const back = () => {
     if (detail) setDetail(null);
-    else if (view !== 'home') setView('home');
+    // Opened straight on 내 스티커함, back goes back to the stickers, not the shop.
+    else if (view !== 'home' && view !== startView) setView('home');
     else onClose();
   };
   const backRef = useRef(back);
