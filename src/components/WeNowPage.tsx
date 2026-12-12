@@ -1,5 +1,5 @@
 import { TileSkeleton } from './Skeleton';
-import { Plus, UserRound, Users } from 'lucide-react';
+import { Plus, Store, UserRound, Users } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import type { PinIcon, PinTint } from '../types/pin';
 import { effectiveCover, groupPingCount, memberColor, moveId, tilePaths, type Group, type GroupMember } from '../domain/groups';
@@ -17,6 +17,13 @@ import { DEFAULT_PEN, EMPTY_DECOR, dayPatternAccent, dayTintClass } from '../dom
 import { removePing } from '../services/pingRepository';
 import { ProfileAvatar } from './ProfileSheet';
 import type { GroupsStatus } from '../hooks/useGroups';
+import { createPortal } from 'react-dom';
+import { lazyScreen } from '../lib/lazyScreen';
+
+const stopTouch = (e: { stopPropagation(): void }) => e.stopPropagation();
+
+// The sticker shop is not part of the first screen: fetched when idle or on its first open.
+const MyStickerBox = lazyScreen(() => import('./MyStickerBox'));
 
 /** A member's round profile photo in their colour's ring (the default picture without one). */
 export function MemberFace({ member, size }: { member: GroupMember; size: number }) {
@@ -420,6 +427,8 @@ interface WeNowPageProps {
  * when VITE_GROUPS_NEED_LOGIN is on; otherwise App signs in as a guest first.
  */
 export default function WeNowPage({ status, todayPings, pinLookOf, onToday, groups, newPings, photo, onProfile, onOpen, onReorder, onCreate, onSignIn, onRetry }: WeNowPageProps) {
+  // The sticker shop, opened from the 상점 button under the profile.
+  const [shopOpen, setShopOpen] = useState(false);
   const tiles = useTileDrag(
     groups.map((g) => g.id),
     onReorder,
@@ -474,6 +483,19 @@ export default function WeNowPage({ status, todayPings, pinLookOf, onToday, grou
       <button className="corner-btn corner-btn--profile" aria-label="프로필" onClick={onProfile}>
         <ProfileAvatar photo={photo} size={52} />
       </button>
+      {/* Straight into the sticker shop, under the profile. */}
+      <button className="corner-btn corner-btn--shop" aria-label="스티커 상점" onClick={() => setShopOpen(true)}>
+        <Store size={24} strokeWidth={2.1} aria-hidden />
+      </button>
+      {/* On body: the page is its own stacking layer, under the bottom bar. Its
+          touches stop here — React would still hand them up to the page's swipe. */}
+      {shopOpen &&
+        createPortal(
+          <div className="we-now__shop" onTouchStart={stopTouch} onTouchMove={stopTouch} onTouchEnd={stopTouch} onTouchCancel={stopTouch}>
+            <MyStickerBox startView="home" onClose={() => setShopOpen(false)} />
+          </div>,
+          document.body,
+        )}
       <div className="we-now">
         <div className="we-now__today">
           <TodayTile pings={todayPings} pinLookOf={pinLookOf} onOpen={onToday} />

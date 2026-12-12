@@ -33,7 +33,7 @@ export function lookTargetAt(x: number, y: number, me: string, count: number): T
     const r = photo.getBoundingClientRect();
     if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return null;
   }
-  const sel = `.group-ping[data-member="${CSS.escape(me)}"]:not(.group-ping--face):not(.is-together):not(.group-ping--ghost) .group-ping__pin`;
+  const sel = `.group-ping[data-member="${CSS.escape(me)}"]:not(.group-ping--face):not(.is-together):not(.group-ping--ghost) :is(.group-ping__pin, .group-ping__sticker)`;
   for (const pin of document.querySelectorAll<HTMLElement>(sel)) {
     const r = pin.getBoundingClientRect();
     if (x < r.left - 6 || x > r.right + 6 || y < r.top - 6 || y > r.bottom + 6) continue;

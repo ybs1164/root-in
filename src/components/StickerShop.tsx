@@ -3,13 +3,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { getSticker } from '../domain/decor';
 import { poiStickerUrl } from '../domain/poiAppearance';
 import { ownedThemes, ownsPack, saleThemes, shopThemes, trendingThemes, type ShopTheme } from '../domain/stickerShop';
-import { arrangeSections, stickerSections, type StickerSection } from '../domain/stickerChoices';
+import { arrangeSections, saleGroups, stickerSections, type StickerSection } from '../domain/stickerChoices';
+import { pickedBanner } from '../domain/pickedPlaceStickers';
 import { orderPackGroups, STICKER_SHEETS, themeIcon, themeIconBg, type StickerSheet } from '../domain/stickerSheets';
 import { loadStickerGroupPrefs, saveStickerGroupPrefs, type StickerGroupPrefs } from '../services/placeStickerGroupRepository';
 import CopiedPill from './CopiedPill';
 import FittedSticker from './FittedSticker';
 import StickerPackBand from './StickerPackBand';
 import StickerTryOn from './StickerTryOn';
+import PlaceStickerTryOn from './PlaceStickerTryOn';
 
 /** The width a pack is laid out at: narrower, the band's name and pill would run into each other. */
 const PACK_LAYOUT_W = 176;
@@ -73,7 +75,7 @@ function ThemeSquare({ theme }: { theme: ShopTheme }) {
  * The place sticker groups on sale as tiles, then one standing for those
  * still to come. A group is had on its own and its stickers go on any place.
  */
-function GroupTiles({ groups, onOpen }: { groups: readonly StickerSection[]; onOpen: (group: StickerSection) => void }) {
+function GroupTiles({ groups, owned, onOpen }: { groups: readonly StickerSection[]; owned: readonly string[]; onOpen: (group: StickerSection) => void }) {
   return (
     <>
       {groups.map((g) => (
@@ -82,7 +84,7 @@ function GroupTiles({ groups, onOpen }: { groups: readonly StickerSection[]; onO
             <FittedSticker kind={g.cover} />
           </span>
           <span>{g.label}</span>
-          <small>보유</small>
+          <small>{owned.includes(g.label) ? '보유' : '무료'}</small>
         </button>
       ))}
       <div className="shop-place is-soon" aria-label="새 장소 스티커 준비 중">
@@ -112,6 +114,26 @@ function ThemeBanner({ theme: t }: { theme: ShopTheme }) {
       {stickers.map((s, i) => (
         <img key={i} className={`shop-banner__sticker shop-banner__sticker--${i}`} src={s.src} alt="" draggable={false} />
       ))}
+    </span>
+  );
+}
+
+/** A place sticker group's banner face, like a theme's: its title, a line about it and three of its stickers on its colour. */
+function GroupBanner({ group }: { group: StickerSection }) {
+  const banner = pickedBanner(group.label);
+  const shown = [group.cover, ...group.kinds.filter((k) => k !== group.cover)].slice(0, 3);
+  return (
+    <span className="shop-banner__face" style={{ '--pack': banner?.color ?? 'var(--accent)', '--pack-ink': banner?.ink ?? 'var(--on-accent)' } as CSSProperties}>
+      <span className="shop-banner__name">{banner?.name ?? group.label}</span>
+      <span className="shop-banner__line">
+        장소 스티커
+        <br />
+        {group.kinds.length}개
+      </span>
+      {shown.map((k, i) => {
+        const src = poiStickerUrl(k);
+        return src && <img key={k} className={`shop-banner__sticker shop-banner__sticker--${i} shop-banner__sticker--place`} src={src} alt="" draggable={false} />;
+      })}
     </span>
   );
 }
@@ -307,10 +329,11 @@ const VIEW_TITLES = {
 } as const;
 
 /**
- * The place sticker groups on sale. The ones that come with the app (every
- * group so far) are mine already and not shown in the shop, like the default packs.
+ * The place sticker groups on sale: the hand-drawn sets (free for now; '무료
+ * 받기' adds one to 스티커 선택). The ones that come with the app are mine
+ * already and not shown in the shop, like the default packs.
  */
-const SALE_GROUPS: readonly StickerSection[] = [];
+const SALE_GROUPS: readonly StickerSection[] = saleGroups();
 
 type Detail = { kind: 'pack'; theme: ShopTheme } | { kind: 'group'; group: StickerSection };
 
@@ -366,7 +389,8 @@ export default function StickerShop({
   const [groupTab, setGroupTab] = useState<'shown' | 'hidden'>('shown');
   // 지금 뜨는 스티커: packs or place sticker groups.
   const [rankTab, setRankTab] = useState<'packs' | 'places'>('packs');
-  const groups = useMemo(() => arrangeSections(stickerSections(), groupPrefs.order), [groupPrefs.order]);
+  const groups = useMemo(() => arrangeSections(stickerSections(groupPrefs.owned), groupPrefs.order), [groupPrefs.owned, groupPrefs.order]);
+  const ownsGroup = (g: StickerSection) => groupPrefs.owned.includes(g.label);
   const shownGroups = groups.filter((g) => !groupPrefs.hidden.includes(g.label));
   const hiddenGroups = groups.filter((g) => groupPrefs.hidden.includes(g.label));
   const changeGroups = (next: StickerGroupPrefs) => {
@@ -424,7 +448,7 @@ export default function StickerShop({
       }}
     >
       <header className="sticker-shop__head">
-        <button className="sticker-shop__back" aria-label={detail || view !== 'home' ? '뒤로' : '스티커로 돌아가기'} onClick={back}>
+        <button className="sticker-shop__back" aria-label={detail || view !== 'home' ? '뒤로' : '닫기'} onClick={back}>
           <ChevronLeft size={26} strokeWidth={2.2} aria-hidden />
         </button>
         {detail?.kind === 'pack' ? (
@@ -474,22 +498,29 @@ export default function StickerShop({
       ) : detail ? (
         <>
           <div key={`group-${detail.group.label}`} className="sticker-shop__scroll">
-            <p className="shop-sheet__note">이 스티커들은 어느 장소에나 붙일 수 있어요.</p>
-            <div className="shop-section">
-              <h3>장소 스티커</h3>
+            <div className="shop-detail__hero">
+              <span className="shop-banner">
+                <GroupBanner group={detail.group} />
+              </span>
             </div>
-            <div className="shop-sheet__kinds">
-              {detail.group.kinds.map((k) => (
-                <span key={k} className="shop-place__face">
-                  <FittedSticker kind={k} />
-                </span>
-              ))}
-            </div>
+            <PlaceStickerTryOn key={detail.group.label} kinds={detail.group.kinds} cover={detail.group.cover} />
           </div>
           <div className="shop-detail__bar">
-            <button className="shop-btn" disabled>
-              <Check size={18} strokeWidth={2.4} aria-hidden /> 보유 중
-            </button>
+            {ownsGroup(detail.group) ? (
+              <button className="shop-btn" disabled>
+                <Check size={18} strokeWidth={2.4} aria-hidden /> 보유 중
+              </button>
+            ) : (
+              <button
+                className="shop-btn"
+                onClick={() => {
+                  changeGroups({ ...groupPrefs, owned: [...groupPrefs.owned, detail.group.label] });
+                  setNotice('내 스티커에 추가했어요');
+                }}
+              >
+                무료 받기
+              </button>
+            )}
           </div>
         </>
       ) : view === 'home' ? (
@@ -532,7 +563,7 @@ export default function StickerShop({
             </button>
           </div>
           <div className="shop-shelf" data-swipe-keep>
-            <GroupTiles groups={SALE_GROUPS} onOpen={(group) => setDetail({ kind: 'group', group })} />
+            <GroupTiles groups={SALE_GROUPS} owned={groupPrefs.owned} onOpen={(group) => setDetail({ kind: 'group', group })} />
           </div>
 
           <div className="shop-section">
@@ -561,7 +592,7 @@ export default function StickerShop({
                       {g.label}
                       <small>장소 스티커</small>
                     </span>
-                    <b className="shop-rank__own">보유</b>
+                    <b className="shop-rank__own">{ownsGroup(g) ? '보유' : '무료'}</b>
                   </button>
                 </li>
               ))}
@@ -611,7 +642,7 @@ export default function StickerShop({
       ) : view === 'places' ? (
         <div key={view} className="sticker-shop__scroll">
           <div className="shop-places">
-            <GroupTiles groups={SALE_GROUPS} onOpen={(group) => setDetail({ kind: 'group', group })} />
+            <GroupTiles groups={SALE_GROUPS} owned={groupPrefs.owned} onOpen={(group) => setDetail({ kind: 'group', group })} />
           </div>
         </div>
       ) : (

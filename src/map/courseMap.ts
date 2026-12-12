@@ -5,6 +5,7 @@ import type { PlaceRef } from '../types/course';
 import { pinGlyphSvg } from '../lib/pinGlyphs';
 import { HEART_PATH, ROUND_BOX, STAR_PATH } from '../lib/pingPaths';
 import type { PingLook } from '../domain/dayPings';
+import type { PlaceKind } from '../domain/placeKinds';
 import type { StageMark } from '../domain/stageMarks';
 
 /** A group ping's long-pressed shape other than the pin, centred on its spot (TODAY's outlines). */
@@ -135,6 +136,8 @@ export interface GroupPingMark {
   photoOf?: { member: string; seq: number; photo: number }[];
   /** The shape its member long-pressed it into in this group (not on a face or a shared place); none = the pin. */
   shape?: PingLook;
+  /** Its place's sticker: drawn on the spot instead of the plain pin (unless another shape was picked; under the face on the latest). */
+  kind?: PlaceKind;
 }
 
 export interface CourseMapOptions {
@@ -341,9 +344,38 @@ export function createGroupPingElement(mark: GroupPingMark): HTMLElement {
   el.dataset.member = mark.member;
   el.dataset.seq = String(mark.seq);
   el.setAttribute('aria-hidden', 'true');
+  const sticker = mark.kind && (!mark.shape || mark.face) ? poiStickerUrl(mark.kind) : null;
+  if (sticker) {
+    // The place's sticker standing on the spot, as on the main map (the face, if any, above it).
+    el.classList.add('has-sticker');
+    const art = document.createElement('span');
+    art.className = 'group-ping__sticker';
+    const image = document.createElement('img');
+    image.alt = '';
+    image.draggable = false;
+    image.decoding = 'async';
+    image.src = sticker;
+    // A missing picture: back to the plain pin (or the face's own tail).
+    image.addEventListener(
+      'error',
+      () => {
+        el.classList.remove('has-sticker');
+        art.remove();
+        if (!mark.face) {
+          const pin = document.createElement('span');
+          pin.className = 'group-ping__pin';
+          pin.innerHTML = pinGlyphSvg('pin');
+          el.prepend(pin);
+        }
+      },
+      { once: true },
+    );
+    art.append(image);
+    el.append(art);
+  }
   if (mark.face) {
     el.append(faceElement(mark.face.photo));
-  } else {
+  } else if (!sticker) {
     // A ping, not a bare dot: the pin glyph in the member's colour, its tip on the spot.
     // Or the shape long-pressed for it: a dot, star or heart centred on the
     // spot; 투명 keeps the pin's box (still pressable) with nothing drawn.

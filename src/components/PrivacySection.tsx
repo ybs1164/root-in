@@ -104,7 +104,6 @@ export default function PrivacySection({ places, resolving, notice, onAddress, o
           // Unnamed extras read as 주소 1, 주소 2… in the order they're listed.
           const fallback = home ? '집' : `주소 ${(other += 1)}`;
           const label = home ? '집' : place.name || fallback;
-          const missing = home && !place.address.trim();
           const status = resolving.has(place.id)
             ? '위치 찾는 중…'
             : place.address && !place.center
@@ -113,11 +112,11 @@ export default function PrivacySection({ places, resolving, notice, onAddress, o
           const editingName = editing?.id === place.id && editing.field === 'name';
           const editingAddress = editing?.id === place.id && editing.field === 'address';
           return (
-            <li key={place.id} className={`privacy__row ${missing ? 'is-missing' : ''}`}>
+            <li key={place.id} className="privacy__row">
               <div className="privacy__name">
                 {home ? (
                   <span className="privacy__label">
-                    집<em className="privacy__required">필수</em>
+                    집
                   </span>
                 ) : editingName ? (
                   input(`${label} 이름`, PRIVACY_LIMITS.name, fallback, 'privacy__input--name')

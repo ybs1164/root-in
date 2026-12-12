@@ -6,6 +6,7 @@ import type { GroupService } from '../services/groupService';
 import { COMMENT_MAX, type FeedItem, type FeedRef, type MetPair } from '../domain/gallery';
 import { getDisplayName } from '../lib/currentUser';
 import type { DayDecor } from '../domain/decor';
+import type { PlaceKind } from '../domain/placeKinds';
 import type { LiveEvent, LiveNote } from '../services/groupLive';
 
 const DEMO_IDS = ['dev-group-user-1', 'dev-group-user-2'];
@@ -13,6 +14,8 @@ const DEMO_IDS = ['dev-group-user-1', 'dev-group-user-2'];
 const DEMO_REPLIES = ['좋다!', 'ㅋㅋㅋ', '나도 갈래', '사진 더 보내 줘', '어디야?'];
 const DEMO_REPLY_MS = 2500;
 const DEMO_PLACES = [['광화문', '서촌 카페', '통인시장'], ['명동성당', '남대문시장', '을지로 노가리골목']];
+/** The sticker each demo place was sent with (one a picked place sticker, as from 스티커 선택). */
+const DEMO_KINDS: PlaceKind[][] = [['pick-palace-gate', 'cafe', 'market'], ['church', 'market', 'bar']];
 
 /**
  * A stand-in for a photo sent from the camera: a little drawn scene (sky,
@@ -103,6 +106,7 @@ export function withGroupDemoMembers(groups: Group[], day: string, today: string
           center[1] + (i === 0 ? 1 : -1) * (0.001 + step * 0.002) - shift * 0.002,
         ],
         name: DEMO_PLACES[i][(step + shift) % 3],
+        kind: DEMO_KINDS[i][(step + shift) % 3],
         photo: demoPhoto(i, step),
       }));
     // The first one sends a second photo from their first place twenty

@@ -6,6 +6,7 @@ import type { Course } from '../types/course';
 import type { Pin } from '../types/pin';
 import type { StoredPing } from './dayPings';
 import { APPROVED_POI_STICKERS } from './poiStickerKinds';
+import { isPickedKind } from './placeKinds';
 import { stickerBelow, stickerBounds } from './poiAppearance';
 
 // Which map places (landmarks and shop stickers) one screen shows.
@@ -176,7 +177,7 @@ export function placeBoxes(place: PlaceRef, x: number, y: number): Box[] {
   const major = landmark && 'importance' in place && (place as { importance?: number }).importance === 0;
   const font = landmark ? 11 : 10;
   const pill = major ? { w: 8, h: 2 } : { w: 0, h: 0 };
-  const art = place.kind && withSticker.has(place.kind);
+  const art = place.kind && (withSticker.has(place.kind) || isPickedKind(place.kind));
   const nameW = Math.min(landmark ? 110 : 70, labelWidth(place.name, font) + pill.w);
   const nameH = LINE + pill.h;
   const below = art ? stickerBelow(place.kind) : 0;

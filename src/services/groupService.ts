@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cleanGroupName, GROUP_LIMITS, readDayDecorKey, readGroupLooks, readPingDays, type Group, type GroupMember, type GroupPing, type PingDays } from '../domain/groups';
 import { isThemeId, type ThemeId } from '../domain/decor';
+import { isPlaceKind, type PlaceKind } from '../domain/placeKinds';
 import { getSupabase, supabaseConfigured } from '../lib/supabase';
 import { inKorea } from './pinShareService';
 import { dataUrlToBlob } from './remoteProfileService';
@@ -187,6 +188,8 @@ export interface PhotoPing {
   at: string;
   center: [number, number];
   name: string;
+  /** The place's sticker (picked in 스티커 선택): the ping wears it on everyone's map. */
+  kind?: PlaceKind;
 }
 
 const PHOTO_BUCKET = 'group-photos';
@@ -228,7 +231,7 @@ export function readInviteSlug(url: string): string | null {
 
 function readPing(raw: unknown, photoUrl: (path: string) => string | null): GroupPing | null {
   if (!raw || typeof raw !== 'object') return null;
-  const { at, center, name, photo } = raw as Record<string, unknown>;
+  const { at, center, name, photo, kind } = raw as Record<string, unknown>;
   if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) return null;
   if (!Array.isArray(center) || center.length !== 2 || !center.every((n) => typeof n === 'number' && Number.isFinite(n))) return null;
   const c: [number, number] = [center[0] as number, center[1] as number];
@@ -238,6 +241,8 @@ function readPing(raw: unknown, photoUrl: (path: string) => string | null): Grou
   // Only a path in the group-photos bucket's own <uuid>/<id>.jpg shape.
   const url = typeof photo === 'string' && PHOTO_PATH.test(photo) ? photoUrl(photo) : null;
   if (url) ping.photo = url;
+  // The sticker picked for the place when the photo was sent (a kind this app knows).
+  if (isPlaceKind(kind)) ping.kind = kind;
   return ping;
 }
 
@@ -688,9 +693,11 @@ export function createSupabaseGroupService(
         const path = `${userId}/${slug()}${slug()}.jpg`;
         const { error: upload } = await client.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
         if (upload) return 0;
-        const { data, error } = await client.rpc('send_group_photo', {
-          gids: ids, on_day: ping.day, at_time: ping.at, ping_center: ping.center, place_name: name, photo_path: path,
-        });
+        const args = { gids: ids, on_day: ping.day, at_time: ping.at, ping_center: ping.center, place_name: name, photo_path: path };
+        const kind = isPlaceKind(ping.kind) ? ping.kind : null;
+        let { data, error } = await client.rpc('send_group_photo', kind ? { ...args, place_kind: kind } : args);
+        // A server before group photo stickers (20261212000000) has no place_kind: send without it.
+        if (error && kind) ({ data, error } = await client.rpc('send_group_photo', args));
         if (error || typeof data !== 'number' || data < 1) {
           // Nobody will ever see it: don't leave it in the bucket.
           await client.storage.from(PHOTO_BUCKET).remove([path]);

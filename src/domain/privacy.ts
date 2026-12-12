@@ -35,7 +35,7 @@ export function withHome(places: ExcludedPlace[]): ExcludedPlace[] {
   return [home, ...places.filter((p) => p.kind !== 'home')];
 }
 
-/** 집 is required before anything can be shared. */
+/** Whether 집 has an address (no longer required to share, 2026-12-12). */
 export function hasHome(places: ExcludedPlace[]): boolean {
   return places.some((p) => p.kind === 'home' && p.address.trim().length > 0);
 }

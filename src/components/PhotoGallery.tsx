@@ -125,6 +125,8 @@ export default function PhotoGallery({ groups, me, meMember, tab, onTab, state, 
     [allDays, starsOn, viewStars, stars, metOn, metSet, searched],
   );
   const viewer = useMemo(() => viewerOrder(days), [days]);
+  // 즐겨찾기 alone shows nothing here: what the empty note blames when both switches are on.
+  const noStarred = useMemo(() => starsOn && !filterGallery(allDays, { stars: viewStars ?? stars }).length, [starsOn, allDays, viewStars, stars]);
   const byGroup = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
   const who = (item: GalleryItem): GroupMember => {
     if (item.userId === meMember.userId || (me && item.userId === me)) return meMember;
@@ -267,7 +269,7 @@ export default function PhotoGallery({ groups, me, meMember, tab, onTab, state, 
             )}
           </div>
         )}
-        {/* Nothing left by a switch: no explaining, the grid is just empty (a search, or 만난 날 still loading, still says so). */}
+        {/* Nothing left by a search, or 만난 날 still loading: a note. */}
         {ready && allDays.length > 0 && !days.length && (searched || (metOn && met.status !== 'ready')) && (
           <p className="gallery__note">
             {searched
@@ -276,6 +278,13 @@ export default function PhotoGallery({ groups, me, meMember, tab, onTab, state, 
                 ? '만난 날을 찾는 중…'
                 : '만난 날을 불러오지 못했어요.'}
           </p>
+        )}
+        {/* Nothing left by 즐겨찾기 or 만난 날: say which (no star at all first, else no day met). */}
+        {ready && allDays.length > 0 && !days.length && !searched && (!metOn || met.status === 'ready') && (starsOn || metOn) && (
+          <div className="gallery__empty">
+            {starsOn && (!metOn || noStarred) ? <Star size={34} strokeWidth={1.8} aria-hidden /> : <HighFive size={38} />}
+            <p>{starsOn && (!metOn || noStarred) ? '아직 즐겨찾기 한 사진이 없어요' : '아직 그룹원과 만난 날이 없어요'}</p>
+          </div>
         )}
         {ready && !allDays.length && (
           <div className="gallery__empty">

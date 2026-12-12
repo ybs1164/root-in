@@ -25,7 +25,7 @@ export function useGroupMapTaps(
       let found: GroupPlace | null = null;
       for (const p of document.querySelectorAll<HTMLElement>('.group-ping')) {
         if (!p.dataset.member) continue;
-        const parts = [...p.querySelectorAll<HTMLElement>('.group-ping__photo, .group-ping__face, .group-ping__pin')].filter((c) => getComputedStyle(c).visibility !== 'hidden');
+        const parts = [...p.querySelectorAll<HTMLElement>('.group-ping__photo, .group-ping__face, .group-ping__pin, .group-ping__sticker')].filter((c) => getComputedStyle(c).visibility !== 'hidden');
         const within = (c: HTMLElement) => {
           const r = c.getBoundingClientRect();
           return x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6;

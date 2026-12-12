@@ -8,6 +8,7 @@ import { PING_PHOTO_PX, savePingPhoto } from '../services/pingPhotoRepository';
 import { loadPings, recordPing, recordPlacePing, todayPingOfPin } from '../services/pingRepository';
 import { UNNAMED_SPOT, type PlaceSearchService } from '../services/placeSearch/placeSearchService';
 import type { PlaceRef } from '../types/course';
+import type { PlaceKind } from '../domain/placeKinds';
 import { UNCATEGORIZED } from '../domain/pin';
 import type { Pin } from '../types/pin';
 
@@ -21,7 +22,7 @@ interface CameraShot {
   savePin: (place: PlaceRef, categoryId: string) => { pin: Pin } | null;
   updatePin: (id: string, patch: { categoryId?: string; place?: PlaceRef }) => void;
   /** Sends the photo with a ping of the place to those groups; how many took it. */
-  sendPhoto: (groupIds: string[], ping: { day: string; at: string; center: [number, number]; name: string }, photo: string) => Promise<number>;
+  sendPhoto: (groupIds: string[], ping: { day: string; at: string; center: [number, number]; name: string; kind?: PlaceKind }, photo: string) => Promise<number>;
   notify: (text: string) => void;
 }
 
@@ -100,7 +101,7 @@ export function useCameraShot({ here, excluded, searchService, pins, savePin, up
   const send = async (groupIds: string[], place: PlaceRef, categoryId: string = UNCATEGORIZED.id): Promise<string | null> => {
     if (!shot) return '보내지 못했어요. 잠시 뒤에 다시 시도해 주세요.';
     if (isExcluded(place, excluded)) return '제외 주소 근처에서는 보낼 수 없어요.';
-    const sent = groupIds.length ? await sendPhoto(groupIds, { day: dateKey(shotAt.current), at: shotAt.current.toISOString(), center: place.center, name: place.name }, shot) : 0;
+    const sent = groupIds.length ? await sendPhoto(groupIds, { day: dateKey(shotAt.current), at: shotAt.current.toISOString(), center: place.center, name: place.name, ...(place.kind ? { kind: place.kind } : {}) }, shot) : 0;
     if (groupIds.length && !sent) return '보내지 못했어요. 잠시 뒤에 다시 시도해 주세요.';
     const pinged = await pingOnToday(shot, place, pinIn(place, categoryId));
     if (!pinged && !sent) return 'TODAY에 핑을 찍지 못했어요.';

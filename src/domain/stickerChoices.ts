@@ -1,9 +1,9 @@
 import { APPROVED_POI_STICKERS } from './poiStickerKinds';
-import { isPlaceKind, type PlaceKind } from './placeKinds';
+import { isPickedKind, isPlaceKind, type PlaceKind } from './placeKinds';
 import stickerGroupFile from './stickerGroups.json';
 import type { PlaceRef } from '../types/course';
-import { stickerBounds } from './poiAppearance';
-import { POI_STICKER_SCALE } from './poiStickerScale';
+import { stickerBounds, stickerScale } from './poiAppearance';
+import { PICKED_GROUPS } from './pickedPlaceStickers';
 
 export interface StickerSection {
   label: string;
@@ -47,7 +47,7 @@ export function readStickerGroups(raw: unknown): StickerSection[] {
     const cover = kinds.find((k) => k === group.cover) ?? kinds[0];
     sections.push({ label, cover, kinds });
   }
-  const left = APPROVED_POI_STICKERS.filter((k): k is PlaceKind => isPlaceKind(k) && !taken.has(k));
+  const left = (APPROVED_POI_STICKERS as readonly string[]).filter((k): k is PlaceKind => isPlaceKind(k) && !taken.has(k));
   if (left.length) {
     const leftover = sections.find((s) => s.label === LEFTOVER_LABEL);
     if (leftover) leftover.kinds.push(...left);
@@ -64,15 +64,23 @@ export function formatStickerGroups(sections: readonly StickerSection[]): string
 
 const SECTIONS = readStickerGroups(stickerGroupFile);
 
-/** Every place sticker there is artwork for, in its group: what 스티커 선택 offers. */
-export function stickerSections(): StickerSection[] {
-  return SECTIONS;
+/**
+ * What 스티커 선택 offers: every place sticker that comes with the app, in its
+ * group, then the hand-drawn groups got from the shop (`owned`, by label).
+ */
+export function stickerSections(owned: readonly string[] = []): StickerSection[] {
+  return [...SECTIONS, ...PICKED_GROUPS.filter((g) => owned.includes(g.label))];
+}
+
+/** The place sticker groups on sale in the shop: the hand-drawn ones. */
+export function saleGroups(): readonly StickerSection[] {
+  return PICKED_GROUPS;
 }
 
 /** The sticker a place starts with in 스티커 선택: its own kind (or its pin's), else the building every unknown pin draws as. */
 export function startSticker(place: PlaceRef, pinPlace?: PlaceRef): PlaceKind {
   const known = new Set<string>(APPROVED_POI_STICKERS);
-  for (const kind of [place.kind, pinPlace?.kind]) if (kind && known.has(kind)) return kind;
+  for (const kind of [place.kind, pinPlace?.kind]) if (kind && (known.has(kind) || isPickedKind(kind))) return kind;
   return 'building';
 }
 
@@ -88,7 +96,7 @@ const STICKER_FILL = 0.86;
  */
 export function fitSticker(kind: PlaceKind): { scale: number; x: number; y: number } {
   const [left, top, right, bottom] = stickerBounds(kind);
-  const artScale = POI_STICKER_SCALE[kind] || 1;
+  const artScale = stickerScale(kind);
   const side = Math.max(right - left, bottom - top);
   const shrink = Math.min(1, (48 * STICKER_FILL) / side);
   return { scale: artScale * shrink, x: (-(left + right) / 2 / 48) * shrink, y: (-(top + bottom) / 2 / 48) * shrink };
@@ -118,7 +126,7 @@ export function shownSections(sections: readonly StickerSection[], prefs: { orde
 }
 
 /** The group a sticker sits in (each sticker is in exactly one). */
-export function groupOf(kind: PlaceKind, sections: readonly StickerSection[] = SECTIONS): StickerSection | undefined {
+export function groupOf(kind: PlaceKind, sections: readonly StickerSection[] = [...SECTIONS, ...PICKED_GROUPS]): StickerSection | undefined {
   return sections.find((s) => s.kinds.includes(kind));
 }
 

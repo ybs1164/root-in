@@ -66,6 +66,11 @@ describe('buildGroupMarks', () => {
     expect(marks[1].shape).toBeUndefined();
   });
 
+  it("carries each ping's place sticker, its face included", () => {
+    const g = group([member('a', 0, [ping(1, [126.9, 37.5], { kind: 'cafe' }), ping(2, [127.0, 37.6], { kind: 'pick-palace-gate' }), ping(3, [127.1, 37.7])])]);
+    expect(buildGroupMarks(g, null, null, noLooks).map((m) => m.kind)).toEqual(['cafe', 'pick-palace-gate', undefined]);
+  });
+
   it('draws a place two members pinged as one ping, the others as points under it', () => {
     const here: [number, number] = [126.9, 37.5];
     const g = group([

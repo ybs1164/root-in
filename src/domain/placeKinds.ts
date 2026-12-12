@@ -1,4 +1,5 @@
 import { PIN_ICONS, type PinIcon } from '../types/pin';
+import pickedFile from './pickedPlaceStickers.json';
 
 /**
  * What kind of place a pin is, independent of any provider's taxonomy and of
@@ -133,9 +134,17 @@ export const KIND_ICON = {
   restroom: 'restroom',
 } as const satisfies Record<string, PinIcon>;
 
-export type PlaceKind = keyof typeof KIND_ICON;
+/**
+ * A place sticker picked from the hand-drawn sets (domain/pickedPlaceStickers.ts):
+ * a kind of its own that only says how the place looks, never what it is — no
+ * icon, no category.
+ */
+export type PickedKind = `pick-${string}`;
+/** The kinds that say what a place is (every source maps into these). */
+export type BaseKind = keyof typeof KIND_ICON;
+export type PlaceKind = BaseKind | PickedKind;
 
-export const PLACE_KINDS = Object.keys(KIND_ICON) as PlaceKind[];
+export const PLACE_KINDS = Object.keys(KIND_ICON) as BaseKind[];
 
 /** The icon groups, in the order above, with a name for each. */
 export const KIND_GROUPS: readonly { icon: PinIcon; label: string }[] = [
@@ -159,7 +168,11 @@ export const KIND_GROUPS: readonly { icon: PinIcon; label: string }[] = [
 
 /** For untrusted input (share links, storage): only known ids pass. */
 export const isPlaceKind = (value: unknown): value is PlaceKind =>
-  typeof value === 'string' && Object.hasOwn(KIND_ICON, value);
+  typeof value === 'string' && (Object.hasOwn(KIND_ICON, value) || isPickedKind(value));
+
+/** A picked sticker the app has artwork for. */
+export const isPickedKind = (value: unknown): value is PickedKind =>
+  typeof value === 'string' && value.startsWith('pick-') && Object.hasOwn(pickedFile.stickers, value);
 
 /** Drops a `kind` that isn't one of ours (stored or synced data), keeping everything else. */
 export const cleanPlaceKind = <P extends { kind?: unknown }>(place: P): P => {
@@ -169,4 +182,6 @@ export const cleanPlaceKind = <P extends { kind?: unknown }>(place: P): P => {
 };
 
 export const kindIcon = (kind: PlaceKind | null | undefined): PinIcon | null =>
-  kind && isPlaceKind(kind) && Object.hasOwn(PIN_ICONS, KIND_ICON[kind]) ? KIND_ICON[kind] : null;
+  kind && Object.hasOwn(KIND_ICON, kind) && Object.hasOwn(PIN_ICONS, KIND_ICON[kind as keyof typeof KIND_ICON])
+    ? KIND_ICON[kind as keyof typeof KIND_ICON]
+    : null;

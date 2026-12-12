@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstFreeColor, takenColors, MEMBER_COLORS, MEMBER_COLOR_NAMES, cleanGroupName, focusPoints, groupPingCount, memberColor, tilePaths, newPingCount, newMemberPings, photoPings, passRoute, viewerStep, groupPingKey, groupPingKeys, sharedPlaces, mergeSamePlace, photoPlaces, pingPhotos, memberPhotoItems, metPairs, photoKey, placeTime, isGroupBirthday, readPingDays, withMyPingDays, dayPingers, orderGroups, moveId, withoutPhotos, pingLookKey, edgeLookKey, withGroupLook, readGroupLooks, readGroupCoverOverride, withCoverOverrides, effectiveCover, coverTintClass, groupTheme, type Group } from './groups';
+import { firstFreeColor, takenColors, MEMBER_COLORS, MEMBER_COLOR_NAMES, cleanGroupName, focusPoints, groupPingCount, memberColor, tilePaths, newPingCount, newMemberPings, photoPings, passRoute, viewerStep, groupPingKey, groupPingKeys, sharedPlaces, mergeSamePlace, photoPlaces, pingPhotos, memberPhotoItems, metPairs, photoKey, placeTime, isGroupBirthday, readPingDays, withMyPingDays, dayPingers, orderGroups, moveId, withoutPhotos, withPlaceKinds, pingLookKey, edgeLookKey, withGroupLook, readGroupLooks, readGroupCoverOverride, withCoverOverrides, effectiveCover, coverTintClass, groupTheme, type Group } from './groups';
 
 const member = (userId: string, slot: number, pings: [number, number][]) => ({
   userId,
@@ -97,6 +97,38 @@ describe('metPairs', () => {
     const members = [member('a', 0, [[127, 37.5], [127.1, 37.6]]), member('b', 1, [[127.0002, 37.5001]]), member('c', 2, [[127.3, 37.7]])];
     expect(metPairs(members)).toEqual([['a', 'b']]);
     expect(metPairs([members[0], members[2]])).toEqual([]);
+  });
+});
+
+describe('withPlaceKinds', () => {
+  const here: [number, number] = [127, 37.5];
+  const near: [number, number] = [127.0002, 37.5001]; // ~20 m
+  const away: [number, number] = [127.01, 37.51];
+  const at = '2026-12-12T01:00:00.000Z';
+
+  it("gives my pings the sticker of the place this phone knows there by the same name, the freshest first", () => {
+    const known = [
+      { center: near, name: '카페', kind: 'pick-cinema-popcorn' as const },
+      { center: here, name: '카페', kind: 'cafe' as const },
+      { center: here, name: '시장', kind: 'market' as const },
+    ];
+    const out = withPlaceKinds(
+      [
+        { at, center: here, name: '카페', photo: 'a.jpg' },
+        { at, center: away, name: '카페', photo: 'b.jpg' },
+        { at, center: here, name: '시장', photo: 'c.jpg', kind: 'bar' },
+      ],
+      known,
+    );
+    expect(out.map((p) => p.kind)).toEqual(['pick-cinema-popcorn', undefined, 'bar']);
+  });
+
+  it('keeps the sticker when photos from one place merge', () => {
+    const [merged] = mergeSamePlace([
+      { at, center: here, name: '카페', photo: 'a.jpg', kind: 'cafe' },
+      { at: '2026-12-12T02:00:00.000Z', center: near, name: '카페', photo: 'b.jpg' },
+    ]);
+    expect(merged.kind).toBe('cafe');
   });
 });
 

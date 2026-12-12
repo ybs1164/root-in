@@ -76,6 +76,8 @@ export function buildGroupMarks(
         photos: photos.has(i) ? pingPhotos(p) : undefined,
         // Not on a face: their latest stays their face.
         shape: i === m.pings.length - 1 ? undefined : looksOf(m)?.pings[pingLookKey(p)],
+        // The place's sticker (mine, as this phone knows it): drawn in place of the plain pin.
+        kind: p.kind,
         selected: isTapped(m.userId, i),
         selectedPhoto: isTapped(m.userId, i) ? tapped?.photo : undefined,
       };

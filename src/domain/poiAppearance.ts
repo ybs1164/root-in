@@ -2,6 +2,7 @@ import type { PlaceRef } from '../types/course';
 import { APPROVED_POI_STICKERS } from './poiStickerKinds';
 import { POI_STICKER_SCALE } from './poiStickerScale';
 import { POI_STICKER_BOUNDS } from './poiStickerBounds';
+import { pickedSticker, pickedStickerUrl } from './pickedPlaceStickers';
 
 export interface PlaceArea {
   /** Place/building footprint in square metres. */
@@ -23,12 +24,15 @@ export function parsePlaceArea(value: unknown): PlaceArea {
 
 const approved = new Set<string>(APPROVED_POI_STICKERS);
 export function poiStickerUrl(kind: PlaceRef['kind']): string | null {
+  if (kind && pickedSticker(kind)) return pickedStickerUrl(kind);
   return kind && approved.has(kind) ? `${import.meta.env.BASE_URL}poi-stickers/${kind}.png` : null;
 }
 
 const SQUARE: readonly [number, number, number, number] = [-24, -24, 24, 24];
 /** Where a kind's sticker is visible, in px from the 48px square's centre: [left, top, right, bottom]. */
-export const stickerBounds = (kind: PlaceRef['kind']) => (kind && POI_STICKER_BOUNDS[kind]) || SQUARE;
+export const stickerBounds = (kind: PlaceRef['kind']) => (kind && (POI_STICKER_BOUNDS[kind] ?? pickedSticker(kind)?.bounds)) || SQUARE;
+/** How much a kind's sticker is scaled so every sticker shows about the same area. */
+export const stickerScale = (kind: PlaceRef['kind']) => (kind && (POI_STICKER_SCALE[kind] ?? pickedSticker(kind)?.scale)) || 1;
 /** How far a scaled sticker reaches below its 48px square: the name moves down that much. */
 export const stickerBelow = (kind: PlaceRef['kind']) => Math.max(0, Math.ceil(stickerBounds(kind)[3] - 24));
 
@@ -45,7 +49,7 @@ export function poiAppearance(place: Pick<PlaceRef, 'kind'>) {
   return {
     sticker: poiStickerUrl(place.kind),
     size: 48,
-    artScale: (place.kind && POI_STICKER_SCALE[place.kind]) || 1,
+    artScale: stickerScale(place.kind),
     below: stickerBelow(place.kind),
     rotation: 0,
     source: 'uniform',

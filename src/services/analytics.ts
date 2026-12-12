@@ -24,7 +24,6 @@ export interface EventProps {
   route_build_cancelled: { stops: number };
   // 공유
   share_started: { kind: ShareKind };
-  share_blocked_need_home: { kind: ShareKind };
   share_studio_opened: { kind: ShareKind };
   share_completed: { kind: ShareKind; method: ShareMethod; ok: boolean };
   share_studio_closed: { kind: ShareKind; completed: boolean };
