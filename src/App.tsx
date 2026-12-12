@@ -49,7 +49,7 @@ import { readGroupsOnDay, useGroups, useGroupsOnDay } from './hooks/useGroups';
 import { warmAtlas } from './hooks/useAtlas';
 import { useHeld } from './hooks/useHeld';
 import { groupService, groupsNeedLogin } from './services/groupService';
-import { dayDecorKey, GROUP_LIMITS as GROUP_SIZE, groupTheme, memberInk, pingPhotos as groupPingPhotos, newMemberPings, photoKey, withoutPhotos, newPingCount, photoPlaces, type Group, type GroupMember } from './domain/groups';
+import { dayDecorKey, GROUP_LIMITS as GROUP_SIZE, groupTheme, memberInk, pingPhotos as groupPingPhotos, newMemberPings, photoKey, withoutPhotos, newPingCount, photoPlaces, withPlaceKinds, type Group, type GroupMember, type KnownKind } from './domain/groups';
 import WeNowPage from './components/WeNowPage';
 import { useUnreadTalk } from './hooks/useUnreadTalk';
 import { memberSeenKey } from './services/groupSeenRepository';
@@ -89,7 +89,6 @@ import { pointPlace, type PlaceSearchService } from './services/placeSearch/plac
 import { withRecentCategory } from './services/settingsRepository';
 import { loadProfile, saveProfile, type Profile } from './services/profileRepository';
 import { usePrivacy } from './hooks/usePrivacy';
-import { hasHome } from './domain/privacy';
 import type { CourseStop, PlaceRef, Course, SharedCourse } from './types/course';
 import type { Pin } from './types/pin';
 import ToastBar from './components/ToastBar';
@@ -134,12 +133,12 @@ const PIN_CARD_DROP_PX = 96;
 const ROUTE_TRAY_OUT_MS = 170;
 
 /** A group on another day: today's members (names, faces as they are now) with that day's photo places — mine without the shots I took back. */
-function groupThen(live: Group, then: Group | undefined, myId: string | null, goneShots: ReadonlySet<string>): Group {
+function groupThen(live: Group, then: Group | undefined, myId: string | null, goneShots: ReadonlySet<string>, myKinds: readonly KnownKind[]): Group {
   return {
     ...live,
     members: live.members.map((m) => {
       const pings = then?.members.find((t) => t.userId === m.userId)?.pings ?? [];
-      return { ...m, pings: photoPlaces(m.userId === myId ? withoutPhotos(pings, goneShots) : pings) };
+      return { ...m, pings: photoPlaces(m.userId === myId ? withPlaceKinds(withoutPhotos(pings, goneShots), myKinds) : pings) };
     }),
   };
 }
@@ -210,8 +209,6 @@ export default function App() {
   };
   // 디스플레이 및 언어 → 디스플레이: the app's own theme (and icon), under whatever a share card picks.
   useAppTheme(profile.appTheme, dayTheme, mapRef);
-  // 공유 before 집 is set opens the profile on 개인 정보 with this line.
-  const [privacyNotice, setPrivacyNotice] = useState<string | null>(null);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
 
   const [searchOpen, setSearchOpen] = useState(false);
@@ -368,7 +365,16 @@ export default function App() {
   // linger there until the next push and the next read).
   const myId = account.user?.id ?? null;
   // My groups as every screen lists them (my order, my covers, my own row from this phone).
-  const { groupList, goneShots, markGone, reorderGroups, setMyCover } = useGroupList(groups.groups, myId, profile.photo);
+  // The stickers of the places I sent photos from, as this phone knows them:
+  // my TODAY pings (newest first), then my pins — my places on a group's map wear them.
+  const myKinds = useMemo<KnownKind[]>(
+    () => [
+      ...[...storedPings].sort((a, b) => b.at.localeCompare(a.at)).flatMap((p) => (p.kind ? [{ center: p.center, name: p.name, kind: p.kind }] : [])),
+      ...pins.flatMap((p) => (p.place.kind ? [{ center: p.place.center, name: p.place.name, kind: p.place.kind }] : [])),
+    ],
+    [storedPings, pins],
+  );
+  const { groupList, goneShots, markGone, reorderGroups, setMyCover } = useGroupList(groups.groups, myId, profile.photo, myKinds);
   // 사진 삭제 / 핀 삭제 from the photo panel's … menu (asked first): only in the open group.
   const [placeDeleting, setPlaceDeleting] = useState<'photo' | 'place' | null>(null);
   const deleteFromGroup = async (kind: 'photo' | 'place') => {
@@ -442,8 +448,8 @@ export default function App() {
   const freshGroup = useMemo(() => {
     const live = tab === 'people' && openGroupId ? (groupList.find((g) => g.id === openGroupId) ?? null) : null;
     if (!live || !groupDay) return live;
-    return groupThen(live, pastGroups.groups.find((g) => g.id === live.id), myId, goneShots);
-  }, [tab, openGroupId, groupList, groupDay, pastGroups.groups, myId, goneShots]);
+    return groupThen(live, pastGroups.groups.find((g) => g.id === live.id), myId, goneShots, myKinds);
+  }, [tab, openGroupId, groupList, groupDay, pastGroups.groups, myId, goneShots, myKinds]);
   // While the next day is read, the map keeps the day it has (dimmed) rather
   // than going blank and flashing back: the new day slides in once it's here.
   const dayWaiting = !!freshGroup && !!groupDay && pastGroups.status === 'loading';
@@ -482,14 +488,14 @@ export default function App() {
     const t = window.setTimeout(() => {
       void readGroupsOnDay(addDays(groupDayShown, -1)).then((groups) => {
         if (!alive || !groups) return;
-        void warmAtlas(buildGroupMarks(groupThen(liveOpenGroup, groups.find((g) => g.id === liveOpenGroup.id), myId, goneShots), null, null, () => undefined));
+        void warmAtlas(buildGroupMarks(groupThen(liveOpenGroup, groups.find((g) => g.id === liveOpenGroup.id), myId, goneShots, myKinds), null, null, () => undefined));
       });
     }, 500);
     return () => {
       alive = false;
       window.clearTimeout(t);
     };
-  }, [liveOpenGroup, groupDayShown, dayWaiting, myId, goneShots]);
+  }, [liveOpenGroup, groupDayShown, dayWaiting, myId, goneShots, myKinds]);
   const pingPhotos = usePingPhotos();
   // The photos I took at the place a card is open on (above the card).
   const activePinPhotos = useMemo(
@@ -672,10 +678,6 @@ export default function App() {
     excluded: privacy.excluded,
     transform: pinStore.transform,
     notify,
-    onNeedHome: () => {
-      setCategoriesOpen(false);
-      needHome('category');
-    },
     onFollowed: () => changeTab('pins'),
   });
   // 제외 주소 설정 as the profile and 설정 both show it.
@@ -1388,13 +1390,6 @@ export default function App() {
   // Under the 꾸미기 screen the row is simply gone, so coming back it is just
   // there again rather than sliding up.
   const barGone = !!studio || !!openGroup;
-  // 공유 before 집 is set (it's required) opens the profile on 개인 정보 instead.
-  const needHome = (kind: ShareKind) => {
-    analytics.track('share_blocked_need_home', { kind });
-    setPrivacyNotice('공유하려면 집 주소를 먼저 입력하세요.');
-    setProfileOpen(true);
-  };
-
   // The route being made, as it's drawn: the shapes and line styles picked so far.
   const builtLook = buildPins ? buildRouteLook(buildPins.map((p) => p.id), buildLook) : null;
 
@@ -1550,7 +1545,6 @@ export default function App() {
           aria-label={`${shownRoute.title} 공유`}
           onClick={() => {
             analytics.track('share_started', { kind: 'route' });
-            if (!hasHome(privacy.excluded)) return needHome('route');
             openStudio('route');
             setStudioCourse(shownRoute);
             setStudio(routeSubject(shownRoute, privacy.excluded, shownRoute.stops.map((s) => {
@@ -2130,13 +2124,9 @@ export default function App() {
           onNickname={(nickname) => account.push(profile, nickname)}
           account={account}
           privacy={privacyProps}
-          privacyNotice={hasHome(privacy.excluded) ? null : privacyNotice}
           // 설정 slides in over the profile; the profile (and its grey) goes once it's covered.
           onSettings={() => setSettingsOpen(true)}
-          onClose={() => {
-            setProfileOpen(false);
-            setPrivacyNotice(null);
-          }}
+          onClose={() => setProfileOpen(false)}
         />
       )}
       {/* 설정, opened from the profile's ⚙: the profile closes once 설정 covers the screen,
@@ -2172,10 +2162,7 @@ export default function App() {
           account={account}
           privacy={privacyProps}
           groups={groupList}
-          onCovered={() => {
-            setProfileOpen(false);
-            setPrivacyNotice(null);
-          }}
+          onCovered={() => setProfileOpen(false)}
           onClose={() => setSettingsOpen(false)}
         />
       )}

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { CategorySharing } from '../components/CategoryManager';
-import { hasHome } from '../domain/privacy';
+import type { ExcludedPlace } from '../domain/privacy';
 import { copyToClipboard } from '../lib/clipboard';
 import { analytics } from '../services/analytics';
 import { authService } from '../services/authService';
@@ -13,11 +13,10 @@ interface Options {
   account: Pick<ReturnType<typeof useAccount>, 'user' | 'signInAsGuest'>;
   pins: Pin[];
   categories: PinCategory[];
-  excluded: Parameters<typeof hasHome>[0];
+  excluded: ExcludedPlace[];
   transform: Parameters<typeof useCategorySubscriptions>[0];
   notify: (text: string) => void;
   /** 공유 before 집 is set (it's required): the profile opens on 제외 주소 instead. */
-  onNeedHome: () => void;
   /** A category just followed: over to the map, where its pins are. */
   onFollowed: () => void;
 }
@@ -27,7 +26,7 @@ interface Options {
  * ones I follow are read again now and then; a `#c=` link that was opened
  * waits here for its popup.
  */
-export function useCategorySharing({ account, pins, categories, excluded, transform, notify, onNeedHome, onFollowed }: Options) {
+export function useCategorySharing({ account, pins, categories, excluded, transform, notify, onFollowed }: Options) {
   const sharedCategories = useSharedCategories(account.user?.id ?? null, pins, categories, excluded);
   const followedCategories = useCategorySubscriptions(transform, (categoryId) => {
     const name = categories.find((c) => c.id === categoryId)?.name;
@@ -58,7 +57,6 @@ export function useCategorySharing({ account, pins, categories, excluded, transf
     notify(`'${name}' 카테고리를 구독했어요. ${done.places}곳이 추가됐어요.`);
   };
   const shareCategory = async (category: PinCategory) => {
-    if (!hasHome(excluded)) return onNeedHome();
     analytics.track('share_started', { kind: 'category' });
     // No account yet: a guest one for this phone (the link lives on the server), as for We Now.
     const userId = account.user?.id ?? ((await account.signInAsGuest()) ? (await authService.current())?.id : undefined);

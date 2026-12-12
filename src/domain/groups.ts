@@ -2,6 +2,7 @@ import { haversineMeters } from './geo';
 import type { LineLook, PingLook } from './dayPings';
 import { dateKey } from './diary';
 import { isThemeId, type ThemeId } from './decor';
+import type { PlaceKind } from './placeKinds';
 /** We Now: a group whose members see each other's TODAY pings on one map. */
 export interface GroupPing {
   at: string;
@@ -16,6 +17,12 @@ export interface GroupPing {
   photoAts?: string[];
   /** A merged place: its first ping's time (`at` is its last's) — what its look is kept by, as a new photo there moves `at`. */
   from?: string;
+  /**
+   * The place sticker it is drawn as: the one picked for that place in
+   * 스티커 선택 when the photo was sent (the server keeps it with the photo).
+   * Photos sent before that, mine only: found on this phone (`withPlaceKinds`).
+   */
+  kind?: PlaceKind;
 }
 
 /**
@@ -289,6 +296,8 @@ export function mergeSamePlace(pings: readonly GroupPing[]): GroupPing[] {
     const merged: GroupPing = { at: p.at, center: last.center, from: last.from ?? last.at };
     const name = last.name ?? p.name;
     if (name) merged.name = name;
+    const kind = p.kind ?? last.kind;
+    if (kind) merged.kind = kind;
     if (photos.length) merged.photo = photos[photos.length - 1], merged.photoAts = photoAts;
     if (photos.length > 1) merged.photos = photos;
     out[out.length - 1] = merged;
@@ -451,6 +460,28 @@ export function newPingCount(group: Group, me: string | null, seen: readonly str
  */
 export function photoPlaces(pings: readonly GroupPing[]): GroupPing[] {
   return mergeSamePlace(pings.filter((p) => p.photo));
+}
+
+/** A place whose sticker this phone knows: a TODAY ping or a pin of mine. */
+export interface KnownKind {
+  center: [number, number];
+  name: string;
+  kind: PlaceKind;
+}
+
+/**
+ * My pings on a group's map wearing the stickers of their places: of the
+ * places this phone knows (`known`, the freshest first), the one within
+ * `SAME_PLACE_M` by the same name — the photo was sent from it, with the
+ * sticker picked for it in 스티커 선택. Unknown places stay plain pins.
+ */
+export function withPlaceKinds(pings: readonly GroupPing[], known: readonly KnownKind[]): GroupPing[] {
+  if (!known.length) return pings as GroupPing[];
+  return pings.map((p) => {
+    if (p.kind) return p;
+    const hit = known.find((k) => (!p.name || k.name === p.name) && haversineMeters(k.center, p.center) <= SAME_PLACE_M);
+    return hit ? { ...p, kind: hit.kind } : p;
+  });
 }
 
 /** A member's pings from the server without the photos I just deleted (before the next read drops them). */

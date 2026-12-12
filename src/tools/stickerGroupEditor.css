@@ -1,0 +1,197 @@
+/* The sticker group editor (dev tool, desktop). The stickers use the app's
+   .ping-stickers__art (styles.css), so they're fitted as 스티커 선택 shows them. */
+
+body {
+  overflow: auto;
+}
+
+.sge {
+  min-height: 100vh;
+  font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.sge button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sge button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sge button.is-main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.sge__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 14px 20px 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.sge__head h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.sge__hint {
+  margin: 4px 0 10px;
+  color: var(--muted);
+}
+
+.sge__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sge__count {
+  margin-right: auto;
+  color: var(--muted);
+}
+
+.sge__notice {
+  margin: 8px 0 0;
+  color: var(--accent-strong);
+}
+
+.sge__groups {
+  display: grid;
+  gap: 12px;
+  padding: 16px 20px 60px;
+}
+
+.sge__group {
+  padding: 10px 12px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.sge__group.is-drop {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.sge__group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.sge__cover {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+
+.sge__cover .sge__art {
+  width: 30px;
+  height: 30px;
+}
+
+.sge__cover-none {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.sge__name {
+  width: 160px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+
+.sge__n {
+  color: var(--muted);
+}
+
+.sge__cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 6px;
+}
+
+.sge .sge__cell {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 0;
+  padding: 8px 2px 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+}
+
+.sge .sge__cell.is-on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.sge .sge__cell.is-before::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  left: -4px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent-strong);
+}
+
+.sge__cell .sge__art {
+  width: 44px;
+  height: 44px;
+}
+
+.sge__kind {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sge__star {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 10px;
+}
+
+.sge__empty {
+  grid-column: 1 / -1;
+  margin: 6px 0;
+  color: var(--muted);
+}

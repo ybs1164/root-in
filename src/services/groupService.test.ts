@@ -56,6 +56,16 @@ describe('groupService', () => {
     expect(readGroups('nope', () => null)).toEqual([]);
   });
 
+  it("reads a photo ping's place sticker, only a kind this app knows", () => {
+    const pings = [
+      { at: '2026-10-16T01:00:00Z', center: [126.91, 37.56], kind: 'cafe' },
+      { at: '2026-10-16T02:00:00Z', center: [126.92, 37.55], kind: 'pick-palace-gate' },
+      { at: '2026-10-16T03:00:00Z', center: [126.93, 37.54], kind: 'no-such-kind' },
+    ];
+    const [g] = readGroups([{ ...row, members: [{ ...row.members[0], pings }] }], () => null);
+    expect(g.members[0].pings.map((p) => p.kind)).toEqual(['cafe', 'pick-palace-gate', undefined]);
+  });
+
   it("reads the maker's cover swatch, checked", () => {
     expect(readGroups([{ ...row, cover_swatch: 'matcha' }], () => null)[0].coverSwatch).toBe('matcha');
     expect(readGroups([{ ...row, cover_swatch: 'not-a-theme' }], () => null)[0].coverSwatch).toBeUndefined();

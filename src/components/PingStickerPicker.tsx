@@ -30,7 +30,10 @@ const same = (a: Filter, b: Filter) => ('group' in a && 'group' in b ? a.group =
  */
 export default function PingStickerPicker({ place, kind, onPick }: PingStickerPickerProps) {
   // In the order set in 내 스티커함, without the groups hidden there.
-  const sections = useMemo(() => shownSections(stickerSections(), loadStickerGroupPrefs()), []);
+  const sections = useMemo(() => {
+    const prefs = loadStickerGroupPrefs();
+    return shownSections(stickerSections(prefs.owned), prefs);
+  }, []);
   const [filter, setFilter] = useState<Filter>(ALL);
   const [favorites, setFavorites] = useState(loadStickerFavorites);
   const starred = !!kind && favorites.includes(kind);

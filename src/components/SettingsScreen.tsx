@@ -1,4 +1,4 @@
-import { Bell, ChevronLeft, Heart, MapPin, MessageCircle, MessagesSquare, ChevronRight, FileText, Link, LocateFixed, MapPinOff, Monitor, Send, UserRound, Volume2, VolumeX } from 'lucide-react';
+import { Bell, ChevronLeft, Heart, MapPin, MessageCircle, MessagesSquare, ChevronRight, FileText, Link, LocateFixed, MapPinOff, Monitor, Send, Sticker, UserRound, Volume2, VolumeX } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -15,6 +15,7 @@ import { GroupCover } from './WeNowPage';
 import PrivacySection from './PrivacySection';
 import LocationSection from './LocationSection';
 import AppLinksSection from './AppLinksSection';
+import MyStickerBox from './MyStickerBox';
 import type { MyLocationControl } from '../hooks/useMyLocation';
 
 /** 알림 설정 → 투데이 알림's board, by hour. */
@@ -34,13 +35,15 @@ const APP_THEME_CHOICES: { id: AppTheme; label: string }[] = [
   { id: 'strawberry', label: '딸기' },
 ];
 
-type Page = 'main' | 'location' | 'links' | 'privacy' | 'send' | 'alerts' | 'display' | 'account' | 'terms';
+type Page = 'main' | 'location' | 'links' | 'privacy' | 'send' | 'stickers' | 'alerts' | 'display' | 'account' | 'terms';
 
 const PAGES: { id: Exclude<Page, 'main'>; title: string; icon: ReactNode }[] = [
   { id: 'location', title: '위치 설정', icon: <LocateFixed size={20} aria-hidden /> },
   { id: 'links', title: '초대 링크 연결', icon: <Link size={20} aria-hidden /> },
   { id: 'privacy', title: '제외 주소 설정', icon: <MapPinOff size={20} aria-hidden /> },
   { id: 'send', title: '장소 전송', icon: <Send size={20} aria-hidden /> },
+  // Not a page: opens 내 스티커함 straight away (MyStickerBox).
+  { id: 'stickers', title: '스티커 설정', icon: <Sticker size={20} aria-hidden /> },
   { id: 'alerts', title: '알림 설정', icon: <Bell size={20} aria-hidden /> },
   { id: 'display', title: '디스플레이 및 언어', icon: <Monitor size={20} aria-hidden /> },
   { id: 'account', title: '계정 관리', icon: <UserRound size={20} aria-hidden /> },
@@ -86,7 +89,10 @@ export default function SettingsScreen({ profile, onChange, account, privacy, lo
     if (!motionMs(1)) onCovered?.();
   }, []);
 
+  // 스티커 설정: 내 스티커함 over 설정 (inside its dialog, so it's in the same top layer).
+  const [stickerBox, setStickerBox] = useState(false);
   const open = (next: Exclude<Page, 'main'>) => {
+    if (next === 'stickers') return setStickerBox(true);
     setPage(next);
     setShown(next);
   };
@@ -110,7 +116,8 @@ export default function SettingsScreen({ profile, onChange, account, privacy, lo
 
   // A left-to-right swipe anywhere: the top screen follows the finger, and let
   // go far or fast enough it goes back (as ‹), otherwise it springs back.
-  const swipe = useSwipeBack(() => back(), true, {
+  // Off while 내 스티커함 is on top: its rows drag to reorder.
+  const swipe = useSwipeBack(() => back(), !stickerBox, {
     target: () => (page !== 'main' && detailRef.current) || dialogRef.current,
     commit: (_el, fromPx) => !closing.current && back(fromPx),
   });
@@ -274,6 +281,8 @@ export default function SettingsScreen({ profile, onChange, account, privacy, lo
         event.stopPropagation();
         // Esc / the phone's back: one step back, sliding (a detail page to the list, the list closed).
         event.preventDefault();
+        // 내 스티커함 is on top: it steps back itself (its own Esc and back).
+        if (stickerBox) return;
         back();
       }}
     >
@@ -298,6 +307,7 @@ export default function SettingsScreen({ profile, onChange, account, privacy, lo
           <div className="settings__page">{bodyOf(detail.id)}</div>
         </div>
       )}
+      {stickerBox && <MyStickerBox onClose={() => setStickerBox(false)} />}
     </dialog>,
     document.body,
   );
