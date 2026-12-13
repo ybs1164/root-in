@@ -11589,6 +11589,23 @@ button.group-photo-panel__photo {
   top: calc(-149px - var(--stack, 0) * var(--stack-step));
 }
 
+/* A shared place's stickers (2026-12-13): each member's own, side by side
+   on the spot (`--shift`), a little over the one before and tilted a touch;
+   the faces and the aurora photos lift over them. */
+.group-ping__sticker--shared {
+  translate: var(--shift, 0) 0;
+  rotate: var(--tilt, 0deg);
+  transform-origin: 50% 100%;
+}
+
+.group-ping.is-together.has-sticker .group-ping__faces {
+  top: -98px;
+}
+
+.group-ping.has-faces.has-sticker .group-ping__photo {
+  top: calc(-173px - var(--stack, 0) * var(--stack-step));
+}
+
 /* A member's own ping at a shared place: only where their lines meet. */
 .group-ping--ghost {
   width: 0;

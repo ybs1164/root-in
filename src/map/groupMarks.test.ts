@@ -93,6 +93,19 @@ describe('buildGroupMarks', () => {
     expect(under).toMatchObject({ member: 'b', seq: 0, ghost: true, center: here });
   });
 
+  it('gives a shared place each member\'s own sticker, first come first', () => {
+    const here: [number, number] = [126.9, 37.5];
+    const g = group([
+      member('a', 0, [ping(2, here, { name: '카페', kind: 'cafe' })]),
+      member('b', 1, [ping(1, here, { name: '카페', kind: 'pick-palace-gate' })]),
+      member('c', 2, [ping(3, here, { name: '카페' })]),
+    ]);
+    expect(buildGroupMarks(g, null, null, noLooks).find((m) => m.together)?.stickers).toEqual([
+      { member: 'b', seq: 0, kind: 'pick-palace-gate' },
+      { member: 'a', seq: 0, kind: 'cafe' },
+    ]);
+  });
+
   it('fades a shared place only when the picked member is not in it', () => {
     const here: [number, number] = [126.9, 37.5];
     const g = group([

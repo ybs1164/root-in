@@ -11,7 +11,8 @@ type TappedPing = { member: string; seq: number; photo?: number } | null;
  * its ping's head (`photoPings`), the tapped ping marked for the panel.
  * A place two or more members pinged is one aurora ping at one spot
  * (`sharedPlaces`): whoever is there now in a row over it, and over them
- * every photo sent from there by anyone, in the order they were taken.
+ * every photo sent from there by anyone, in the order they were taken; on
+ * the spot, each member's own sticker for the place, a little overlapping.
  * Each member's own ping there stays as an invisible point under it, where
  * their lines meet.
  */
@@ -39,6 +40,13 @@ export function buildGroupMarks(
       .sort((a, b) => a.at.localeCompare(b.at));
     const hit = place.pings.find((p) => isTapped(p.member.userId, p.seq));
     // The tapped photo, or (from the pin or a face) that ping's newest.
+    // Each member's sticker for the place (their latest ping there that has one),
+    // in the order they first came: drawn side by side, a little overlapping.
+    const kinds = new Map<string, { member: string; seq: number; kind: NonNullable<GroupPingMark['kind']> }>();
+    for (const { member, seq } of place.pings) {
+      const kind = member.pings[seq].kind;
+      if (kind) kinds.set(member.userId, { member: member.userId, seq, kind });
+    }
     const hitPhoto = hit && (tapped?.photo ?? pingPhotos(hit.member.pings[hit.seq]).length - 1);
     const selectedPhoto = hit ? photos.findIndex((p) => p.of.member === hit.member.userId && p.of.seq === hit.seq && p.of.photo === hitPhoto) : -1;
     return {
@@ -53,6 +61,7 @@ export function buildGroupMarks(
         .filter(({ member, seq }) => seq === member.pings.length - 1)
         .map(({ member, seq }) => ({ member: member.userId, seq, color: memberColor(member.color), photo: member.photo })),
       photos: photos.length ? photos.map((p) => p.url) : undefined,
+      stickers: kinds.size ? [...kinds.values()] : undefined,
       photoOf: photos.length ? photos.map((p) => p.of) : undefined,
       selected: !!hit,
       selectedPhoto: selectedPhoto >= 0 ? selectedPhoto : undefined,
