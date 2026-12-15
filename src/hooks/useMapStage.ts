@@ -81,6 +81,8 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
   diveTo: (at: LonLat, close?: boolean) => Promise<boolean>;
   /** B for the 시도 under a place, fitted. */
   toSido: (at: LonLat) => Promise<void>;
+  /** C for the 시군구 under a place, fitted. */
+  toSgg: (at: LonLat) => Promise<void>;
 } {
   const [stage, setStageState] = useState<MapStage>({ level: 'sgg', code: null, name: '', bbox: null, floorMpp: null });
   // What the area worker splits: set as a step's move ends, so the old split stays up while it glides.
@@ -202,7 +204,7 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
 
   /**
    * Straight to D for the 읍면동 under `at`, from any step (a tapped sticker
-   * or ping pin on B or C, close on the place; where I am when the map first
+   * or ping pin on C, close on the place; where I am when the map first
    * opens, the whole 읍면동 — 2026-12-11); resolves true once it has landed.
    */
   const diveTo = useCallback(async (at: LonLat, close = true): Promise<boolean> => {
@@ -345,7 +347,7 @@ export function useMapStage({ map, viewport, mapEl, padding, active, taps }: Opt
     };
   }, [mapEl, active, map, toNation, toSido, toSgg, toDong, outToSgg]);
 
-  return { stage, areaStage, areaViewport: landing, title: stageTitle(stage), diveTo, toSido };
+  return { stage, areaStage, areaViewport: landing, title: stageTitle(stage), diveTo, toSido, toSgg };
 }
 
 /** A step's own area (the land it shows), by its code; null if it can't be loaded. */

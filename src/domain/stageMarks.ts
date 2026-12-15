@@ -8,8 +8,8 @@ import type { PlaceKind } from './placeKinds';
 /**
  * Laid on the main map's steps: an area's name, or a place I pinged (`sort`,
  * every step: its kind's sticker alone, where it was taken). Only stickers
- * take taps (A: into their 시도; B and C: into D and the place's card; D: the
- * card); elsewhere a tap picks the area under the mark.
+ * take taps (A: into their 시도; B: into their 시군구; C: into D and the place's
+ * card; D: the card); elsewhere a tap picks the area under the mark.
  */
 export interface StageMark {
   key: string;
