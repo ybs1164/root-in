@@ -13,6 +13,9 @@ import StickerPackBand from './StickerPackBand';
 import StickerTryOn from './StickerTryOn';
 import PlaceStickerTryOn from './PlaceStickerTryOn';
 
+/** How long a top banner stays before the next one slides in. */
+const BANNER_MS = 4000;
+
 /** The width a pack is laid out at: narrower, the band's name and pill would run into each other. */
 const PACK_LAYOUT_W = 176;
 
@@ -432,10 +435,31 @@ export default function StickerShop({
   }, []);
 
   const featured = forSale.slice(0, 4);
+  // One banner's step is its width plus the gap, not the row's width (that has the side padding).
+  const bannerStep = (row: HTMLDivElement) => {
+    const [a, b] = row.children as unknown as HTMLElement[];
+    return b ? b.offsetLeft - a.offsetLeft : Math.max(1, row.clientWidth);
+  };
   const onBannerScroll = () => {
     const row = bannerRow.current;
-    if (row) setBanner(Math.round(row.scrollLeft / Math.max(1, row.clientWidth)));
+    if (!row) return;
+    const i = Math.round(row.scrollLeft / Math.max(1, bannerStep(row)));
+    setBanner(Math.min(Math.max(0, i), featured.length - 1));
   };
+  // Held by a finger, the banners stay put; let go, the wait starts over.
+  const [bannerHeld, setBannerHeld] = useState(false);
+  const onHome = view === 'home' && !detail;
+  useEffect(() => {
+    if (!onHome || bannerHeld || featured.length < 2) return;
+    const id = window.setTimeout(() => {
+      const row = bannerRow.current;
+      if (!row) return;
+      const next = (banner + 1) % featured.length;
+      const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      row.scrollTo({ left: next * bannerStep(row), behavior: still ? 'auto' : 'smooth' });
+    }, BANNER_MS);
+    return () => window.clearTimeout(id);
+  }, [onHome, bannerHeld, banner, featured.length]);
 
   return (
     <dialog
@@ -525,7 +549,19 @@ export default function StickerShop({
         </>
       ) : view === 'home' ? (
         <div key={view} className="sticker-shop__scroll">
-          <div ref={bannerRow} className="shop-banners" data-swipe-keep onScroll={onBannerScroll}>
+          <div
+            ref={bannerRow}
+            className="shop-banners"
+            data-swipe-keep
+            onScroll={onBannerScroll}
+            onPointerDown={() => setBannerHeld(true)}
+            onPointerUp={() => setBannerHeld(false)}
+            onPointerCancel={() => setBannerHeld(false)}
+            onPointerLeave={() => setBannerHeld(false)}
+            onTouchStart={() => setBannerHeld(true)}
+            onTouchEnd={() => setBannerHeld(false)}
+            onTouchCancel={() => setBannerHeld(false)}
+          >
             {featured.map((t) => (
               <button key={t.name} className="shop-banner" onClick={() => setDetail({ kind: 'pack', theme: t })}>
                 <ThemeBanner theme={t} />
