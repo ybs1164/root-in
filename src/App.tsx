@@ -1053,7 +1053,7 @@ export default function App() {
   // Stable, so the card's outside-touch listener isn't re-attached every render.
   const closePinCard = useCallback(() => setActivePinId(null), []);
 
-  // A C or D ping pin tapped: its place's card — the pin's, if the place is
+  // A ping's sticker tapped. On C and D: its place's card — the pin's, if the place is
   // one of my pins (the one it was pinged from, made from it, or the same
   // place), else the new pin card, as a searched place opens.
   tapSpot.current = async ({ ping }) => {
@@ -1061,7 +1061,10 @@ export default function App() {
     const level = mapStage.stage.level;
     // A (2026-12-11): a sticker steps into its 시도 (B), no card yet.
     if (level === 'nation') return void mapStage.toSido(ping.center);
-    // B and C: into the ping's 읍면동 (D) first, then its card there.
+    // B (2026-12-16): one step too, into its 시군구 (C) as a tap on the land
+    // beside it — the stickers have no names yet, so none is opened close up.
+    if (level === 'sido') return void mapStage.toSgg(ping.center);
+    // C: into the ping's 읍면동 (D) first, then its card there.
     if (level !== 'dong' && !(await mapStage.diveTo(ping.center))) return;
     const place: PlaceRef = { id: `ping:${ping.id}`, name: ping.name, center: ping.center, address: ping.address, kind: ping.kind };
     const pin = pins.find((p) => p.id === ping.pinId) ?? pins.find((p) => p.place.id === `visit:${ping.id}`) ??

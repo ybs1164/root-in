@@ -525,7 +525,8 @@ type Pt = { x: number; y: number };
  * A sticker's pose under one or two fingers, from where the gesture (re)started:
  * one finger moves it; two move it by their midpoint, scale it by their spread
  * and turn it by their angle. Finger positions are in pixels, `boxPx` is the
- * box's width in pixels (positions are box fractions).
+ * box's width in pixels and `boxHeightPx` its height, when it isn't square
+ * (positions are box fractions).
  */
 export function stickerGesture(
   base: StickerPose,
@@ -533,12 +534,13 @@ export function stickerGesture(
   to: Pt[],
   boxPx: number,
   limits: { min: number; max: number; free?: boolean } = { min: STICKER_MIN, max: STICKER_MAX },
+  boxHeightPx = boxPx,
 ): StickerPose {
   // Free: the piece may be dragged off the box (a drop there puts it back,
   // see dropOutcome); still kept within a box's width of it.
   const pos = limits.free ? (v: number) => Math.min(2, Math.max(-1, v)) : clamp01;
   if (from.length === 1 || to.length === 1) {
-    return { ...base, x: pos(base.x + (to[0].x - from[0].x) / boxPx), y: pos(base.y + (to[0].y - from[0].y) / boxPx) };
+    return { ...base, x: pos(base.x + (to[0].x - from[0].x) / boxPx), y: pos(base.y + (to[0].y - from[0].y) / boxHeightPx) };
   }
   const mid = (a: Pt[]) => ({ x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 });
   const spread = (a: Pt[]) => Math.hypot(a[1].x - a[0].x, a[1].y - a[0].y);
@@ -550,7 +552,7 @@ export function stickerGesture(
   turn = ((turn % 360) + 540) % 360 - 180; // keep it in -180..180
   return {
     x: pos(base.x + (m1.x - m0.x) / boxPx),
-    y: pos(base.y + (m1.y - m0.y) / boxPx),
+    y: pos(base.y + (m1.y - m0.y) / boxHeightPx),
     size: Math.min(limits.max, Math.max(limits.min, base.size * scale)),
     rotate: turn,
   };
