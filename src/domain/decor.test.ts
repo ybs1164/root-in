@@ -160,6 +160,9 @@ describe('day decorations', () => {
     expect(stickerGesture(base, [{ x: 0, y: 0 }], [{ x: 9000, y: -9000 }], 300, limits)).toMatchObject({ x: 2, y: -1 });
     // Not free (as before): kept on the box.
     expect(stickerGesture(base, [{ x: 0, y: 0 }], [{ x: 60, y: 0 }], 300).x).toBe(1);
+    // A box that isn't square: up and down goes by its height, so the sticker stays under the finger.
+    const down = stickerGesture({ ...base, y: 0.2 }, [{ x: 0, y: 0 }], [{ x: 0, y: 30 }], 300, undefined, 100);
+    expect(down.y).toBeCloseTo(0.5);
   });
 
   it('a drop on the trash (under the box) deletes; otherwise it says on or off the box', () => {

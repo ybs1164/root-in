@@ -1,5 +1,5 @@
-import { Check, ChevronLeft, Clock, Menu, ShoppingBag } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Check, ChevronLeft, Menu, ShoppingBag } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { getSticker } from '../domain/decor';
 import { poiStickerUrl } from '../domain/poiAppearance';
 import { ownedThemes, ownsPack, saleThemes, shopThemes, trendingThemes, type ShopTheme } from '../domain/stickerShop';
@@ -7,6 +7,9 @@ import { arrangeSections, saleGroups, stickerSections, type StickerSection } fro
 import { pickedBanner } from '../domain/pickedPlaceStickers';
 import { orderPackGroups, STICKER_SHEETS, themeIcon, themeIconBg, type StickerSheet } from '../domain/stickerSheets';
 import { loadStickerGroupPrefs, saveStickerGroupPrefs, type StickerGroupPrefs } from '../services/placeStickerGroupRepository';
+import { swipeCommits, swipeHeading } from '../domain/appTabs';
+import { useSwipeBack } from '../hooks/useSwipeBack';
+import { slideOff, springBack } from '../lib/swipeSlide';
 import CopiedPill from './CopiedPill';
 import FittedSticker from './FittedSticker';
 import StickerPackBand from './StickerPackBand';
@@ -75,8 +78,7 @@ function ThemeSquare({ theme }: { theme: ShopTheme }) {
 }
 
 /**
- * The place sticker groups on sale as tiles, then one standing for those
- * still to come. A group is had on its own and its stickers go on any place.
+ * The place sticker groups on sale as tiles. A group is had on its own and its stickers go on any place.
  */
 function GroupTiles({ groups, owned, onOpen }: { groups: readonly StickerSection[]; owned: readonly string[]; onOpen: (group: StickerSection) => void }) {
   return (
@@ -90,13 +92,6 @@ function GroupTiles({ groups, owned, onOpen }: { groups: readonly StickerSection
           <small>{owned.includes(g.label) ? '보유' : '무료'}</small>
         </button>
       ))}
-      <div className="shop-place is-soon" aria-label="새 장소 스티커 준비 중">
-        <span className="shop-place__box">
-          <Clock size={24} strokeWidth={2} aria-hidden />
-        </span>
-        <span>새 스티커</span>
-        <small>준비 중</small>
-      </div>
     </>
   );
 }
@@ -248,6 +243,7 @@ function SortRows<T>({
             <div className="shop-mine__row">
               <button
                 className="shop-mine__grip"
+                data-swipe-keep
                 aria-label={`${nameOf(t)} 순서 바꾸기`}
                 onPointerDown={(e) => {
                   e.currentTarget.setPointerCapture(e.pointerId);
@@ -338,6 +334,7 @@ const VIEW_TITLES = {
  */
 const SALE_GROUPS: readonly StickerSection[] = saleGroups();
 
+type View = 'home' | 'mine' | 'packs' | 'places';
 type Detail = { kind: 'pack'; theme: ShopTheme } | { kind: 'group'; group: StickerSection };
 
 /**
@@ -349,7 +346,7 @@ type Detail = { kind: 'pack'; theme: ShopTheme } | { kind: 'group'; group: Stick
  * 내 스티커함, where my themes can be switched off for the sticker tool. Only
  * themes beyond the defaults are on sale, free for now ('무료 받기' adds one
  * to mine); the only place set is in use.
- * An open dialog: Esc and the phone's back button step back one layer.
+ * An open dialog: Esc, the phone's back button and a left-to-right swipe step back one page.
  */
 export default function StickerShop({
   onClose,
@@ -412,17 +409,34 @@ export default function StickerShop({
   const owns = (t: ShopTheme) => ownsPack(t.name, acquired);
   const [notice, setNotice] = useState<string | null>(null);
   const clearNotice = useCallback(() => setNotice(null), []);
-  const [view, setView] = useState<'home' | 'mine' | 'packs' | 'places'>(startView);
+  const [view, setView] = useState<View>(startView);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [banner, setBanner] = useState(0);
   const bannerRow = useRef<HTMLDivElement | null>(null);
 
-  const back = () => {
-    if (detail) setDetail(null);
-    // Opened straight on 내 스티커함, back goes back to the stickers, not the shop.
-    else if (view !== 'home' && view !== startView) setView('home');
-    else onClose();
+  // The pages lie over one another, the one to go back to under each: opened
+  // straight on 내 스티커함 that's the bottom one, and back goes to the stickers, not the shop.
+  const pages: { key: string; view: View; detail: Detail | null }[] = [{ key: 'base', view: startView, detail: null }];
+  if (view !== startView) pages.push({ key: view, view, detail: null });
+  if (detail) pages.push({ key: 'detail', view, detail });
+
+  const dialogEl = useRef<HTMLDialogElement | null>(null);
+  /** The page on top, or on the bottom one the whole shop. */
+  const topPage = () => (pages.length > 1 ? [...(dialogEl.current?.querySelectorAll<HTMLElement>('.shop-page') ?? [])].pop() : null) ?? dialogEl.current;
+  const leaving = useRef(false);
+  /** One page back: the top one slides off to the right from `fromPx` (where a swipe let go of it), the last one with the shop. */
+  const back = (fromPx = 0) => {
+    const el = topPage();
+    if (leaving.current || !el) return;
+    leaving.current = true;
+    slideOff(el, fromPx, () => {
+      leaving.current = false;
+      if (detail) setDetail(null);
+      else if (view !== startView) setView(startView);
+      else onClose();
+    });
   };
+  const swipeBack = useSwipeBack(() => back(), true, { target: topPage, commit: (_el, fromPx) => back(fromPx) });
   const backRef = useRef(back);
   backRef.current = back;
 
@@ -433,6 +447,65 @@ export default function StickerShop({
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
+
+  // 지금 뜨는 스티커 pages 팩 ↔ 장소 by its switch or a sideways swipe, the list following the finger.
+  const rankPane = useRef<HTMLDivElement | null>(null);
+  const [rankMoved, setRankMoved] = useState(false);
+  const showRank = (tab: 'packs' | 'places') => {
+    if (tab === rankTab) return;
+    setRankMoved(true);
+    setRankTab(tab);
+  };
+  const rankDrag = useRef<{ id: number; x: number; y: number; t: number; dx: number; on: boolean } | null>(null);
+  /** A swipe just ended: its click isn't a tap on the row under it. */
+  const rankSwiped = useRef(false);
+  const endRank = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const r = rankDrag.current;
+    if (!r || r.id !== e.pointerId) return;
+    rankDrag.current = null;
+    const pane = rankPane.current;
+    if (!r.on || !pane) return;
+    rankSwiped.current = true;
+    window.setTimeout(() => (rankSwiped.current = false), 0);
+    const velocity = r.dx / Math.max(1, performance.now() - r.t);
+    const dir = rankTab === 'packs' ? -1 : 1;
+    if (e.type !== 'pointercancel' && swipeCommits(dir, r.dx, pane.offsetWidth, velocity)) showRank(dir < 0 ? 'places' : 'packs');
+    else springBack(pane, r.dx);
+  };
+  const rankSwipe = {
+    onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (!e.isPrimary || e.button > 0) return;
+      rankDrag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, on: false };
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => {
+      const r = rankDrag.current;
+      const pane = rankPane.current;
+      if (!r || r.id !== e.pointerId || !pane) return;
+      const dx = e.clientX - r.x;
+      const dir = rankTab === 'packs' ? -1 : 1;
+      if (!r.on) {
+        const heading = swipeHeading(dx, e.clientY - r.y, { decidePx: 8, slope: 1 });
+        if (heading === null) return;
+        if (heading !== dir) return void (rankDrag.current = null);
+        r.on = true;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Moves still come while the finger is over the list.
+        }
+      }
+      r.dx = dir < 0 ? Math.min(0, dx) : Math.max(0, dx);
+      pane.style.translate = `${r.dx}px 0`;
+    },
+    onPointerUp: endRank,
+    onPointerCancel: endRank,
+    onClickCapture: (e: ReactMouseEvent) => {
+      if (!rankSwiped.current) return;
+      rankSwiped.current = false;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+  };
 
   const featured = forSale.slice(0, 4);
   // One banner's step is its width plus the gap, not the row's width (that has the side padding).
@@ -461,18 +534,10 @@ export default function StickerShop({
     return () => window.clearTimeout(id);
   }, [onHome, bannerHeld, banner, featured.length]);
 
-  return (
-    <dialog
-      open
-      className="sticker-shop"
-      aria-label="스티커 상점"
-      onCancel={(e) => {
-        e.preventDefault();
-        back();
-      }}
-    >
+  const page = (view: View, detail: Detail | null) => (
+    <>
       <header className="sticker-shop__head">
-        <button className="sticker-shop__back" aria-label={detail || view !== 'home' ? '뒤로' : '닫기'} onClick={back}>
+        <button className="sticker-shop__back" aria-label={detail || view !== 'home' ? '뒤로' : '닫기'} onClick={() => back()}>
           <ChevronLeft size={26} strokeWidth={2.2} aria-hidden />
         </button>
         {detail?.kind === 'pack' ? (
@@ -602,54 +667,59 @@ export default function StickerShop({
             <GroupTiles groups={SALE_GROUPS} owned={groupPrefs.owned} onOpen={(group) => setDetail({ kind: 'group', group })} />
           </div>
 
-          <div className="shop-section">
-            <h3>지금 뜨는 스티커</h3>
-            <span className="shop-tabs" role="tablist" aria-label="지금 뜨는 스티커 보기">
-              <button role="tab" aria-selected={rankTab === 'packs'} className={rankTab === 'packs' ? 'is-on' : ''} onClick={() => setRankTab('packs')}>
-                팩
-              </button>
-              <button role="tab" aria-selected={rankTab === 'places'} className={rankTab === 'places' ? 'is-on' : ''} onClick={() => setRankTab('places')}>
-                장소
-              </button>
-            </span>
+          {/* Swiped sideways anywhere here: 팩 ↔ 장소. Right from 팩, the first, is the screen's swipe back. */}
+          <div className="shop-trend" data-swipe-keep={rankTab === 'places' ? '' : undefined} {...rankSwipe}>
+            <div className="shop-section">
+              <h3>지금 뜨는 스티커</h3>
+              <span className="shop-tabs" role="tablist" aria-label="지금 뜨는 스티커 보기">
+                <button role="tab" aria-selected={rankTab === 'packs'} className={rankTab === 'packs' ? 'is-on' : ''} onClick={() => showRank('packs')}>
+                  팩
+                </button>
+                <button role="tab" aria-selected={rankTab === 'places'} className={rankTab === 'places' ? 'is-on' : ''} onClick={() => showRank('places')}>
+                  장소
+                </button>
+              </span>
+            </div>
+            <div key={rankTab} ref={rankPane} className={rankMoved ? `shop-trend__pane is-${rankTab}` : 'shop-trend__pane'}>
+              {rankTab === 'places' && !SALE_GROUPS.length ? (
+                <p className="shop-mine__empty">새 장소 스티커를 준비 중이에요.</p>
+              ) : rankTab === 'places' ? (
+                <ol className="shop-rank">
+                  {trendingThemes(SALE_GROUPS).map((g, i) => (
+                    <li key={g.label}>
+                      <button className="shop-rank__row" onClick={() => setDetail({ kind: 'group', group: g })}>
+                        <span className={`shop-rank__no ${i < 3 ? 'is-top' : ''}`}>{i + 1}</span>
+                        <span className="shop-mine__square shop-mine__square--place" aria-hidden>
+                          <FittedSticker kind={g.cover} />
+                        </span>
+                        <span className="shop-mine__text">
+                          {g.label}
+                          <small>장소 스티커</small>
+                        </span>
+                        <b className="shop-rank__own">{ownsGroup(g) ? '보유' : '무료'}</b>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <ol className="shop-rank">
+                  {trendingThemes(forSale).map((t, i) => (
+                    <li key={t.name}>
+                      <button className="shop-rank__row" onClick={() => setDetail({ kind: 'pack', theme: t })}>
+                        <span className={`shop-rank__no ${i < 3 ? 'is-top' : ''}`}>{i + 1}</span>
+                        <ThemeSquare theme={t} />
+                        <span className="shop-mine__text">
+                          {t.label}
+                          <small>스티커 팩</small>
+                        </span>
+                        <b className="shop-rank__own">{owns(t) ? '보유' : '무료'}</b>
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
           </div>
-          {rankTab === 'places' && !SALE_GROUPS.length ? (
-            <p className="shop-mine__empty">새 장소 스티커를 준비 중이에요.</p>
-          ) : rankTab === 'places' ? (
-            <ol className="shop-rank">
-              {trendingThemes(SALE_GROUPS).map((g, i) => (
-                <li key={g.label}>
-                  <button className="shop-rank__row" onClick={() => setDetail({ kind: 'group', group: g })}>
-                    <span className={`shop-rank__no ${i < 3 ? 'is-top' : ''}`}>{i + 1}</span>
-                    <span className="shop-mine__square shop-mine__square--place" aria-hidden>
-                      <FittedSticker kind={g.cover} />
-                    </span>
-                    <span className="shop-mine__text">
-                      {g.label}
-                      <small>장소 스티커</small>
-                    </span>
-                    <b className="shop-rank__own">{ownsGroup(g) ? '보유' : '무료'}</b>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <ol className="shop-rank">
-              {trendingThemes(forSale).map((t, i) => (
-                <li key={t.name}>
-                  <button className="shop-rank__row" onClick={() => setDetail({ kind: 'pack', theme: t })}>
-                    <span className={`shop-rank__no ${i < 3 ? 'is-top' : ''}`}>{i + 1}</span>
-                    <ThemeSquare theme={t} />
-                    <span className="shop-mine__text">
-                      {t.label}
-                      <small>스티커 팩</small>
-                    </span>
-                    <b className="shop-rank__own">{owns(t) ? '보유' : '무료'}</b>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
         </div>
       ) : view === 'packs' ? (
         <div key={view} className="sticker-shop__scroll">
@@ -759,6 +829,26 @@ export default function StickerShop({
         </div>
       )}
 
+    </>
+  );
+
+  return (
+    <dialog
+      ref={dialogEl}
+      open
+      className="sticker-shop"
+      aria-label="스티커 상점"
+      onCancel={(e) => {
+        e.preventDefault();
+        back();
+      }}
+      {...swipeBack}
+    >
+      {pages.map((p, i) => (
+        <div key={p.key} className="shop-page" inert={i < pages.length - 1}>
+          {page(p.view, p.detail)}
+        </div>
+      ))}
       <CopiedPill notice={notice} onDone={clearNotice} />
     </dialog>
   );

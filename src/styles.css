@@ -2592,7 +2592,7 @@ button:disabled {
   height: auto;
   max-height: none;
   margin: 0;
-  padding: var(--safe-top) 0 var(--safe-bottom);
+  padding: 0;
   border: 0;
   background: var(--bg);
   color: var(--text);
@@ -2603,6 +2603,20 @@ button:disabled {
   from {
     translate: 100% 0;
   }
+}
+
+/* Its pages lie over one another; each slides in, and off again to the one under it. */
+.shop-page {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) 0 var(--safe-bottom);
+  background: var(--bg);
+}
+
+.shop-page + .shop-page {
+  animation: sticker-shop-in 0.24s var(--slide-ease) backwards;
 }
 
 .sticker-shop__head {
@@ -2783,6 +2797,32 @@ button:disabled {
   box-shadow: var(--shadow-up);
 }
 
+/* The sticker layer lies over the whole map; stickers are sized by its width. */
+.shop-try__board {
+  position: relative;
+  margin: 0 16px;
+  container-type: inline-size;
+}
+
+.shop-try__board .shop-try__map {
+  margin: 0;
+}
+
+.shop-pack--live .sticker-sheet__slot {
+  border: 0;
+  background: none;
+}
+
+/* Over the pack's band, so it has to stand out from any colour. */
+.shop-try__board .decor__trash {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.shop-try__board .decor__trash.is-over {
+  background: var(--danger);
+}
+
 .shop-try__map {
   position: relative;
   display: grid;
@@ -2816,23 +2856,6 @@ button:disabled {
   pointer-events: none;
 }
 
-.shop-try__sticker {
-  position: absolute;
-  translate: -50% -50%;
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-  filter: drop-shadow(1.5px 0 0 var(--sticker-edge)) drop-shadow(-1.5px 0 0 var(--sticker-edge))
-    drop-shadow(0 1.5px 0 var(--sticker-edge)) drop-shadow(0 -1.5px 0 var(--sticker-edge))
-    drop-shadow(0 2px 3px var(--sticker-shadow));
-  animation: pop-in 0.22s var(--pop-ease) both;
-}
-
-/* Dragged off the map: it will peel away when let go. */
-.shop-try__sticker.is-leaving {
-  opacity: 0.45;
-}
-
 .sticker-shop .shop-try__reset {
   display: inline-flex;
   align-items: center;
@@ -2853,6 +2876,15 @@ button:disabled {
   scrollbar-width: none;
 }
 
+/* A sticker on the map is being moved: the packs step back for the trash. */
+.shop-try__packs {
+  transition: opacity 0.15s;
+}
+
+.shop-try__packs.is-away {
+  opacity: 0.35;
+}
+
 .shop-try__packs::-webkit-scrollbar {
   display: none;
 }
@@ -2864,32 +2896,6 @@ button:disabled {
   scroll-snap-align: start;
 }
 
-.shop-pack--live .shop-pack__slot {
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
-}
-
-/* Its place on the pack while it's carried away. */
-.shop-pack--live .shop-pack__slot.is-taken {
-  opacity: 0.25;
-}
-
-.shop-try__carried {
-  position: fixed;
-  z-index: 3;
-  translate: -50% -50%;
-  scale: 1.08;
-  pointer-events: none;
-  filter: drop-shadow(1.5px 0 0 var(--sticker-edge)) drop-shadow(-1.5px 0 0 var(--sticker-edge))
-    drop-shadow(0 1.5px 0 var(--sticker-edge)) drop-shadow(0 -1.5px 0 var(--sticker-edge))
-    drop-shadow(0 6px 8px var(--sticker-shadow));
-}
-
-/* Ready to take a sticker let go over it. */
-.shop-try__map.is-over {
-  box-shadow: inset 0 0 0 3px var(--accent);
-}
 .shop-banner__name {
   position: absolute;
   left: 20px;
@@ -3014,6 +3020,26 @@ button:disabled {
   padding: 8px 18px;
 }
 
+/* 지금 뜨는 스티커 swipes sideways between 팩 and 장소; up and down stays the page's scroll. */
+.shop-trend {
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.shop-trend__pane.is-places {
+  animation: sticker-shop-in 0.24s var(--slide-ease) backwards;
+}
+
+.shop-trend__pane.is-packs {
+  animation: shop-trend-back 0.24s var(--slide-ease) backwards;
+}
+
+@keyframes shop-trend-back {
+  from {
+    translate: -100% 0;
+  }
+}
+
 /* 지금 뜨는 스티커: a ranking, one row per pack theme. */
 .shop-rank {
   margin: 0;
@@ -3120,12 +3146,6 @@ button:disabled {
   border-radius: 18px;
   background: var(--surface-2);
   color: var(--muted);
-}
-
-.shop-place.is-soon .shop-place__box {
-  background: none;
-  outline: 2px dashed var(--accent-soft);
-  outline-offset: -2px;
 }
 
 .shop-place__face {

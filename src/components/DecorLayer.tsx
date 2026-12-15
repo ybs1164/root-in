@@ -510,7 +510,7 @@ export default function DecorLayer({
     const to = [...fingers.current.values()].slice(0, 2);
     if (to.length !== g.from.length) return;
     const limits = g.kind === 'text' ? { min: TEXT_MIN, max: TEXT_MAX, free: true } : { min: STICKER_MIN, max: STICKER_MAX, free: true };
-    const pose = stickerGesture(g.base, g.from, to, layerRect().width, limits);
+    const pose = stickerGesture(g.base, g.from, to, layerRect().width, limits, layerRect().height);
     setLive({ id: g.id, ...pose });
     const over = landing(e) === 'trash';
     if (over !== overTrash) setOverTrash(over);
