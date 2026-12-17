@@ -101,9 +101,37 @@ describe('buildGroupMarks', () => {
       member('c', 2, [ping(3, here, { name: '카페' })]),
     ]);
     expect(buildGroupMarks(g, null, null, noLooks).find((m) => m.together)?.stickers).toEqual([
-      { member: 'b', seq: 0, kind: 'pick-palace-gate' },
-      { member: 'a', seq: 0, kind: 'cafe' },
+      { member: 'b', seq: 0, kind: 'pick-palace-gate', photo: undefined, column: 0, row: 0 },
+      { member: 'a', seq: 0, kind: 'cafe', photo: undefined, column: 1, row: 0 },
     ]);
+  });
+
+  it("puts a member's further stickers a row down in their own column", () => {
+    const here: [number, number] = [126.9, 37.5];
+    const g = group([
+      member('a', 0, [
+        ping(3, here, { name: '카페', photo: 'a2', photos: ['a1', 'a2'], photoAts: [ping(1, here).at, ping(3, here).at], kind: 'bar', kinds: ['cafe', 'bar'] }),
+        ping(4, [126.90001, 37.50001], { name: '서점', photo: 'a3', kind: 'market' }),
+      ]),
+      member('b', 1, [ping(5, here, { name: '카페', photo: 'b1', kind: 'cafe' })]),
+    ]);
+    const place = buildGroupMarks(g, null, null, noLooks).find((m) => m.together);
+    expect(place?.stickers?.map((s) => [s.member, s.seq, s.photo, s.kind, s.column, s.row])).toEqual([
+      ['a', 0, 0, 'cafe', 0, 0],
+      ['a', 0, 1, 'bar', 0, 1],
+      ['a', 1, 0, 'market', 0, 2],
+      ['b', 0, 0, 'cafe', 1, 0],
+    ]);
+  });
+
+  it("makes one member's own pings next door to each other one ping in their colour, under their face", () => {
+    const g = group([
+      member('a', 0, [ping(1, [126.9, 37.5], { name: '카페', photo: 'a1', kind: 'cafe' }), ping(2, [126.90001, 37.50001], { name: '서점', photo: 'a2', kind: 'market' })], { photo: 'a.jpg' }),
+    ]);
+    const [place, under] = buildGroupMarks(g, 'a', { member: 'a', seq: 1 }, noLooks);
+    expect(place).toMatchObject({ together: false, color: 'var(--member-0)', face: { photo: 'a.jpg', seq: 1 }, photos: ['a1', 'a2'], selected: true, selectedPhoto: 1, label: '서점' });
+    expect(place.stickers?.map((s) => [s.kind, s.column, s.row])).toEqual([['cafe', 0, 0], ['market', 0, 1]]);
+    expect(under.ghost).toBe(true);
   });
 
   it('fades a shared place only when the picked member is not in it', () => {

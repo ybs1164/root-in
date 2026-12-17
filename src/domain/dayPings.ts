@@ -32,6 +32,8 @@ export interface StoredPing {
   address?: string;
   /** What the place is, when it was known: the pin made from this ping keeps it for its sticker. */
   kind?: PlaceKind;
+  /** The other stickers picked for it that day (another photo from there, another sticker). */
+  moreKinds?: PlaceKind[];
   local?: boolean;
 }
 

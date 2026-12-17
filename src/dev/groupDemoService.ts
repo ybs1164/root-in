@@ -110,9 +110,9 @@ export function withGroupDemoMembers(groups: Group[], day: string, today: string
         photo: demoPhoto(i, step),
       }));
     // The first one sends a second photo from their first place twenty
-    // minutes on: the same place, so its photos stack on one ping.
+    // minutes on: the same place, so its photos stack on one ping (and its stickers, one a row down).
     const first = pings[0];
-    if (i === 0 && first?.photo) pings.splice(1, 0, { ...first, at: new Date(Date.parse(first.at) + 20 * 60_000).toISOString(), photo: demoPhoto(i, 3) });
+    if (i === 0 && first?.photo) pings.splice(1, 0, { ...first, at: new Date(Date.parse(first.at) + 20 * 60_000).toISOString(), photo: demoPhoto(i, 3), kind: DEMO_KINDS[i][(shift + 1) % 3] });
     demos.push({ userId: DEMO_IDS[i], slot, color, nickname: `더미 유저 ${i + 1}`, alias: null, photo: null, pings });
   }
   return groups.map((g) => g.id === target.id ? { ...g, members: [...members, ...demos] } : g);

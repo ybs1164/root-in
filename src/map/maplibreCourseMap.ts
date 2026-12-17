@@ -1,6 +1,7 @@
 import maplibregl, { type Map as MapLibreMap, type Marker } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { AreaLabel, AreaShapes } from '../domain/adminAreas';
+import { layOutStageMarks, type StageMarkView } from './stageLayout';
 import { stageGrow, type StageMark } from '../domain/stageMarks';
 import { metersPerPixel } from '../domain/districtMap';
 import type { PlaceRef } from '../types/course';
@@ -64,6 +65,10 @@ export class MapLibreCourseMap implements CourseMap {
   private pinMarkers: Marker[] = [];
   private nearbyMarkers = new Map<string, Marker>();
   private stageMarks: Marker[] = [];
+  private stageViews: StageMarkView[] = [];
+  private stageScale = 1;
+  /** 내 위치, which the stickers leave in sight. */
+  private mePlace: [number, number] | null = null;
   private stageMpp: number | null = null;
   private stageGrowMax: number | undefined;
   private groupMarkers: Marker[] = [];
@@ -136,6 +141,7 @@ export class MapLibreCourseMap implements CourseMap {
     });
     this.map.on('moveend', emitViewport);
     this.map.on('zoom', () => this.growStageMarks());
+    this.map.on('moveend', () => this.spaceStageMarks());
     this.map.on('move', () => {
       if (!options.onMove) return;
       const c = this.map.getCenter();
@@ -247,14 +253,22 @@ export class MapLibreCourseMap implements CourseMap {
     this.stageGrowMax = growMax;
     this.growStageMarks();
     this.stageMarks.forEach((m) => m.remove());
-    this.stageMarks = marks.map((mark) =>
-      new maplibregl.Marker({ element: createStageMarkElement(mark, onSpot), anchor: 'center' }).setLngLat(mark.center).addTo(this.map));
+    this.stageViews = marks.map((mark) => ({ mark, el: createStageMarkElement(mark, onSpot) }));
+    this.spaceStageMarks();
+    this.stageMarks = this.stageViews.map(({ mark, el }) =>
+      new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(mark.center).addTo(this.map));
+  }
+
+  /** The stickers step off one another, once the map is still. */
+  private spaceStageMarks(): void {
+    if (this.stageViews.length) layOutStageMarks(this.stageViews, this.stageScale, (center) => this.map.project(center), this.mePlace);
   }
 
   /** B's stickers keep their size on the land: scaled by how far the map zoomed from where they were laid out. */
   private growStageMarks(): void {
     const box = this.map.getContainer();
     if (!this.stageMpp) {
+      this.stageScale = 1;
       box.style.removeProperty('--stage-grow');
       return;
     }
@@ -262,7 +276,8 @@ export class MapLibreCourseMap implements CourseMap {
     // At the middle of the screen, as the viewport reports it (the map is tilted).
     const widthPx = (b.getEast() - b.getWest()) / (360 / (512 * 2 ** this.map.getZoom()));
     const mpp = metersPerPixel({ bounds: { west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() }, widthPx });
-    box.style.setProperty('--stage-grow', String(stageGrow(this.stageMpp, mpp, this.stageGrowMax)));
+    this.stageScale = stageGrow(this.stageMpp, mpp, this.stageGrowMax);
+    box.style.setProperty('--stage-grow', String(this.stageScale));
   }
 
   setNearbyPlaces(places: PlaceRef[]): void {
@@ -344,6 +359,10 @@ export class MapLibreCourseMap implements CourseMap {
   }
 
   setMyLocation(center: [number, number] | null): void {
+    const came = !this.mePlace !== !center;
+    this.mePlace = center;
+    // Only as it comes or goes: following every step would keep the stickers shuffling.
+    if (came) this.spaceStageMarks();
     if (!center) {
       this.meMarker?.remove();
       this.meMarker = null;

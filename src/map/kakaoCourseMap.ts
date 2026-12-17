@@ -1,4 +1,5 @@
 import { SEAM_PX, type AreaLabel, type AreaShapes } from '../domain/adminAreas';
+import { layOutStageMarks, type StageMarkView } from './stageLayout';
 import { stageGrow, type StageMark } from '../domain/stageMarks';
 import { metersPerPixel } from '../domain/districtMap';
 import type { KakaoMapInstance, KakaoMapsNamespace } from '../lib/kakaoSdk';
@@ -50,6 +51,10 @@ export class KakaoCourseMap implements CourseMap {
   private pinOverlays: Overlay[] = [];
   private nearbyOverlays = new Map<string, KakaoOverlay>();
   private stageOverlays: KakaoOverlay[] = [];
+  private stageViews: StageMarkView[] = [];
+  private stageScale = 1;
+  /** 내 위치, which the stickers leave in sight. */
+  private mePlace: [number, number] | null = null;
   private stageMpp: number | null = null;
   private stageGrowMax: number | undefined;
   private groupOverlays: Overlay[] = [];
@@ -91,6 +96,7 @@ export class KakaoCourseMap implements CourseMap {
     };
     maps.event.addListener(this.map, 'idle', emitViewport);
     maps.event.addListener(this.map, 'zoom_changed', () => this.growStageMarks());
+    maps.event.addListener(this.map, 'idle', () => this.spaceStageMarks());
     maps.event.addListener(this.map, 'center_changed', () => {
       if (!options.onMove) return;
       const c = this.map.getCenter();
@@ -250,15 +256,25 @@ export class KakaoCourseMap implements CourseMap {
     this.stageGrowMax = growMax;
     this.growStageMarks();
     this.stageOverlays.forEach((o) => o.setMap(null));
-    this.stageOverlays = marks.map((mark) => new this.maps.CustomOverlay({
-      position: this.latLng(mark.center), content: createStageMarkElement(mark, onSpot),
+    this.stageViews = marks.map((mark) => ({ mark, el: createStageMarkElement(mark, onSpot) }));
+    this.spaceStageMarks();
+    this.stageOverlays = this.stageViews.map(({ mark, el }) => new this.maps.CustomOverlay({
+      position: this.latLng(mark.center), content: el,
       xAnchor: 0.5, yAnchor: 0.5, zIndex: 0, map: this.map,
     }));
+  }
+
+  /** The stickers step off one another, once the map is still. */
+  private spaceStageMarks(): void {
+    if (!this.stageViews.length) return;
+    const projection = this.map.getProjection();
+    layOutStageMarks(this.stageViews, this.stageScale, (center) => projection.containerPointFromCoords(this.latLng(center)), this.mePlace);
   }
 
   /** B's stickers keep their size on the land: scaled by how far the map zoomed from where they were laid out. */
   private growStageMarks(): void {
     if (!this.stageMpp) {
+      this.stageScale = 1;
       this.container.style.removeProperty('--stage-grow');
       return;
     }
@@ -266,7 +282,8 @@ export class KakaoCourseMap implements CourseMap {
     const sw = b.getSouthWest();
     const ne = b.getNorthEast();
     const mpp = metersPerPixel({ bounds: { west: sw.getLng(), south: sw.getLat(), east: ne.getLng(), north: ne.getLat() }, widthPx: this.container.clientWidth });
-    this.container.style.setProperty('--stage-grow', String(stageGrow(this.stageMpp, mpp, this.stageGrowMax)));
+    this.stageScale = stageGrow(this.stageMpp, mpp, this.stageGrowMax);
+    this.container.style.setProperty('--stage-grow', String(this.stageScale));
   }
 
   setNearbyPlaces(places: PlaceRef[]): void {
@@ -359,6 +376,10 @@ export class KakaoCourseMap implements CourseMap {
   }
 
   setMyLocation(center: [number, number] | null): void {
+    const came = !this.mePlace !== !center;
+    this.mePlace = center;
+    // Only as it comes or goes: following every step would keep the stickers shuffling.
+    if (came) this.spaceStageMarks();
     if (!center) {
       this.me?.setMap(null);
       this.me = null;

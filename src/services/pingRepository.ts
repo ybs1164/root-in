@@ -1,7 +1,7 @@
 import { dateKey, isDateKey } from '../domain/diary';
 import { isExcluded, type ExcludedPlace } from '../domain/privacy';
 import type { StoredPing } from '../domain/dayPings';
-import { isPlaceKind } from '../domain/placeKinds';
+import { isPlaceKind, type PlaceKind } from '../domain/placeKinds';
 import type { PlaceRef } from '../types/course';
 import { inKorea } from './pinShareService';
 import { localWrote } from './syncBus';
@@ -13,7 +13,7 @@ import { localWrote } from './syncBus';
  */
 const PINGS_KEY = 'goodroot:pings:v1';
 
-export const PING_LIMITS = { maxPings: 5000, name: 80, address: 120 } as const;
+export const PING_LIMITS = { maxPings: 5000, name: 80, address: 120, moreKinds: 8 } as const;
 
 const isCenter = (value: unknown): value is [number, number] =>
   Array.isArray(value) &&
@@ -24,7 +24,7 @@ const isCenter = (value: unknown): value is [number, number] =>
 /** A stored or received ping, checked; null drops it. */
 export function parsePing(raw: unknown): StoredPing | null {
   if (!raw || typeof raw !== 'object') return null;
-  const { id, pinId, day, at, name, center, address, kind, local } = raw as Record<string, unknown>;
+  const { id, pinId, day, at, name, center, address, kind, moreKinds, local } = raw as Record<string, unknown>;
   if (typeof id !== 'string' || !id || id.length > 64 || !isDateKey(day) || typeof at !== 'string') return null;
   const time = Date.parse(at);
   if (Number.isNaN(time) || typeof name !== 'string' || !name.trim() || !isCenter(center)) return null;
@@ -32,6 +32,10 @@ export function parsePing(raw: unknown): StoredPing | null {
   if (typeof pinId === 'string' && pinId && pinId.length <= 64) ping.pinId = pinId;
   if (typeof address === 'string' && address.trim()) ping.address = address.trim().slice(0, PING_LIMITS.address);
   if (isPlaceKind(kind)) ping.kind = kind;
+  if (ping.kind && Array.isArray(moreKinds)) {
+    const more = [...new Set(moreKinds.filter(isPlaceKind))].filter((k) => k !== ping.kind).slice(0, PING_LIMITS.moreKinds);
+    if (more.length) ping.moreKinds = more;
+  }
   if (local === true) ping.local = true;
   return ping;
 }
@@ -113,6 +117,15 @@ function addPing(place: PlaceRef, excluded: ExcludedPlace[], now: Date, pinId?: 
   if (!ping) return null;
   savePings([...before, ping]);
   return ping;
+}
+
+/** Another photo at a place already pinged that day, with this sticker: the ping keeps it beside those it has. */
+export function addPingKind(id: string, kind: PlaceKind): void {
+  const before = loadPings();
+  const ping = before.find((p) => p.id === id);
+  if (!ping || ping.kind === kind || ping.moreKinds?.includes(kind)) return;
+  const next = ping.kind ? { ...ping, moreKinds: [...(ping.moreKinds ?? []), kind].slice(-PING_LIMITS.moreKinds) } : { ...ping, kind };
+  savePings(before.map((p) => (p.id === id ? next : p)));
 }
 
 /**
