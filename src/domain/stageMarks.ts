@@ -2,6 +2,7 @@ import { areaContains, type AdminArea } from './adminAreas';
 import type { StoredPing } from './dayPings';
 import type { LonLat, MapViewport } from './districtMap';
 import { heatLevels } from './mapStage';
+import { pingKinds, UNKNOWN_KIND, type MapSpot } from './mapSpots';
 import { poiStickerUrl } from './poiAppearance';
 import type { PlaceKind } from './placeKinds';
 
@@ -16,22 +17,25 @@ export interface StageMark {
   kind: 'name' | 'sort';
   center: LonLat;
   label: string;
-  /** `sort`: the kind whose sticker it shows. */
-  placeKind?: PlaceKind;
+  /** `sort`: the kinds whose stickers it shows, side by side (one place, one name). */
+  kinds?: PlaceKind[];
   /** `sort`: the ping it stands for. */
   ping?: StoredPing;
   /** `sort` on C and D: the place's name, under the sticker. */
   caption?: string;
 }
 
-/** A ping whose place's kind is unknown (or has no sticker) shows as a building, as a pin does. */
-export const UNKNOWN_KIND: PlaceKind = 'building';
-/** The kind whose sticker stands for a ping on B. */
+/** The kind whose sticker stands for a ping. */
 export const pingKind = (ping: StoredPing): PlaceKind => (ping.kind && poiStickerUrl(ping.kind) ? ping.kind : UNKNOWN_KIND);
+/** Every sticker of a place (or of one ping). */
+const stickersOf = (ping: StoredPing | MapSpot): PlaceKind[] => {
+  const kinds = ('kinds' in ping ? ping.kinds : pingKinds(ping)).filter((k) => poiStickerUrl(k));
+  return kinds.length ? kinds : [UNKNOWN_KIND];
+};
 
 /** My pings in each area (newest first), by area code. Each ping counts for the first area it's in. */
-export function pingsByArea(areas: AdminArea[], pings: StoredPing[]): Map<string, StoredPing[]> {
-  const by = new Map<string, StoredPing[]>(areas.map((a) => [a.code, []]));
+export function pingsByArea<P extends StoredPing>(areas: AdminArea[], pings: readonly P[]): Map<string, P[]> {
+  const by = new Map<string, P[]>(areas.map((a) => [a.code, []]));
   for (const ping of pings) {
     const [lon, lat] = ping.center;
     const area = areas.find((a) => lon >= a.bbox.west && lon <= a.bbox.east && lat >= a.bbox.south && lat <= a.bbox.north &&
@@ -48,24 +52,15 @@ export function heatByArea(by: Map<string, StoredPing[]>): Record<string, number
 }
 
 /**
- * B, C and D (2026-12-11): a sticker of its kind for each place I pinged in
- * these areas, right where it was taken — on C and D (`named`) with the
- * place's name under it. Pings at the same place (~10 m) draw one sticker.
+ * B, C and D: my places (`mapSpots`: one per place, however often pinged),
+ * each with its stickers where it is — on C and D (`named`) with its name
+ * under them. The map keeps them off one another (`layOutStageMarks`).
  */
-export function pingSpots(by: Map<string, StoredPing[]>, named = false): StageMark[] {
-  const seen = new Set<string>();
-  const marks: StageMark[] = [];
-  for (const list of by.values()) {
-    for (const ping of list) {
-      const at = `${ping.center[0].toFixed(4)},${ping.center[1].toFixed(4)}`;
-      if (seen.has(at)) continue;
-      seen.add(at);
-      const kind = pingKind(ping);
-      marks.push({ key: `sort:${ping.id}`, kind: 'sort', center: ping.center, label: kind, placeKind: kind, ping,
-        ...(named ? { caption: cut(ping.name, CAPTION_MAX) } : {}) });
-    }
-  }
-  return marks;
+export function pingSpots(spots: readonly MapSpot[], named = false): StageMark[] {
+  return spots.map((spot) => ({
+    key: `sort:${spot.id}`, kind: 'sort', center: spot.center, label: spot.kinds[0], kinds: spot.kinds, ping: spot,
+    ...(named ? { caption: cut(spot.name, CAPTION_MAX) } : {}),
+  }));
 }
 
 /** C and D's place names under the stickers are cut to this many characters (…). */
@@ -93,6 +88,16 @@ const NAME_CHAR_W = 12;
 export const NAME_DROP_PX = 10;
 /** B's kind stickers: this square, laid side by side. */
 export const SORT_PX = 22;
+/** Room between one place's own stickers. */
+const STICKER_GAP_PX = 2;
+/** How many of a place's stickers stand in a row (four are two and two). */
+export const stickerColumns = (n: number) => (n <= 3 ? n : Math.ceil(Math.sqrt(n)));
+/** The box `n` stickers of `px` take, laid in rows. */
+export function stickerGridSize(n: number, px: number): { w: number; h: number } {
+  const cols = stickerColumns(n);
+  const rows = Math.ceil(n / cols);
+  return { w: cols * px + (cols - 1) * STICKER_GAP_PX, h: rows * px + (rows - 1) * STICKER_GAP_PX };
+}
 /** B's stickers grow with the map only a little (2026-12-11): this power of the zoom, within these bounds. */
 const GROW_POWER = 0.3;
 const GROW_MIN = 0.7;
@@ -133,11 +138,13 @@ export function pickAreaStickers(pings: StoredPing[], budget: number): StoredPin
   const seen = new Set<string>();
   const kinds = new Map<PlaceKind, StoredPing[]>();
   for (const ping of pings) {
-    const at = `${ping.center[0].toFixed(4)},${ping.center[1].toFixed(4)}`;
-    if (seen.has(at)) continue;
-    seen.add(at);
-    const kind = pingKind(ping);
-    kinds.set(kind, [...(kinds.get(kind) ?? []), ping]);
+    // A place with several stickers counts once for each.
+    for (const kind of stickersOf(ping)) {
+      const at = `${kind}@${ping.center[0].toFixed(4)},${ping.center[1].toFixed(4)}`;
+      if (seen.has(at)) continue;
+      seen.add(at);
+      kinds.set(kind, [...(kinds.get(kind) ?? []), { ...ping, kind }]);
+    }
   }
   const order = [...kinds].sort((a, b) => b[1].length - a[1].length);
   const take = new Map(order.slice(0, budget).map(([kind]) => [kind, 1]));
@@ -181,7 +188,7 @@ const NUDGES: [number, number][] = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1
  */
 export function placeStageMarks(
   areas: AdminArea[],
-  by: Map<string, StoredPing[]>,
+  by: Map<string, MapSpot[]>,
   viewport: MapViewport,
   shortName: (name: string) => string,
   sorts = false,
@@ -258,7 +265,7 @@ export function placeStageMarks(
 
   // B (2026-12-11): every ping I took in the area as its place kind's
   // sticker, right where it was taken (one per spot) — no names, no pins.
-  if (sorts) return [...marks, ...pingSpots(by)];
+  if (sorts) return [...marks, ...pingSpots([...by.values()].flat())];
 
   // A (2026-12-11): stickers of the kinds I pinged in each 시도, as many as
   // its land holds (`stickerBudget`), every kind before a second of any
@@ -279,7 +286,7 @@ export function placeStageMarks(
       if (!spot) continue;
       stickers.push(spot);
       const kind = pingKind(ping);
-      marks.push({ key: `sort:${ping.id}`, kind: 'sort', center: unproject(spot.x, spot.y), label: kind, placeKind: kind, ping });
+      marks.push({ key: `sort:${ping.id}:${kind}`, kind: 'sort', center: unproject(spot.x, spot.y), label: kind, kinds: [kind], ping });
     }
   }
   return marks;

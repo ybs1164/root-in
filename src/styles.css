@@ -5081,7 +5081,28 @@ button:disabled {
 }
 
 .map-stage-mark--sort {
-  position: relative;
+  /* A place with several stickers: side by side, never over one another. */
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 1), auto);
+  justify-content: center;
+  /* Off its neighbours (layOutStageMarks sets `translate`), gliding there as the map comes to rest. */
+  transition: translate 0.22s ease, opacity 0.18s ease;
+}
+
+/* No room for its name, or for it at all: both come back zoomed in. */
+.map-stage-mark--sort.is-unnamed .map-stage-mark__caption,
+.map-stage-mark--sort.is-crowded-out {
+  visibility: hidden;
+}
+
+.map-stage-mark--sort.is-crowded-out .map-stage-mark__tap {
+  display: none;
+}
+
+/* A neighbour close by: each takes the taps on its own stickers only. */
+.map-stage-mark--sort.is-tight .map-stage-mark__tap {
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
 }
 
 /* A sticker's tap target: the sticker and a little round it, at least 44px. */

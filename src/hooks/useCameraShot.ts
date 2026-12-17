@@ -5,7 +5,7 @@ import { isExcluded } from '../domain/privacy';
 import { dayPingOfPlace } from '../domain/visitedPlaces';
 import { avatarFromDataUrl } from '../lib/avatarImage';
 import { PING_PHOTO_PX, savePingPhoto } from '../services/pingPhotoRepository';
-import { loadPings, recordPing, recordPlacePing, todayPingOfPin } from '../services/pingRepository';
+import { addPingKind, loadPings, recordPing, recordPlacePing, todayPingOfPin } from '../services/pingRepository';
 import { UNNAMED_SPOT, type PlaceSearchService } from '../services/placeSearch/placeSearchService';
 import type { PlaceRef } from '../types/course';
 import type { PlaceKind } from '../domain/placeKinds';
@@ -76,6 +76,8 @@ export function useCameraShot({ here, excluded, searchService, pins, savePin, up
       } else pingId = recordPlacePing(place, excluded);
     }
     if (!pingId) return false;
+    // Already pinged today, now with another sticker: both stay on the place.
+    if (place.kind) addPingKind(pingId, place.kind);
     if (small) savePingPhoto(pingId, small, new Set(loadPings().map((p) => p.id)));
     return true;
   };

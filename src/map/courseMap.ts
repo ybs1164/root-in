@@ -6,7 +6,7 @@ import { pinGlyphSvg } from '../lib/pinGlyphs';
 import { HEART_PATH, ROUND_BOX, STAR_PATH } from '../lib/pingPaths';
 import type { PingLook } from '../domain/dayPings';
 import type { PlaceKind } from '../domain/placeKinds';
-import type { StageMark } from '../domain/stageMarks';
+import { stickerColumns, type StageMark } from '../domain/stageMarks';
 
 /** A group ping's long-pressed shape other than the pin, centred on its spot (TODAY's outlines). */
 function roundShapeSvg(shape: 'dot' | 'star' | 'heart'): string {
@@ -200,8 +200,11 @@ export function createStageMarkElement(mark: StageMark, onSpot?: (mark: StageMar
     return button;
   };
   if (mark.kind === 'sort') {
-    const sticker = poiStickerUrl(mark.placeKind);
-    if (sticker) {
+    const kinds = mark.kinds ?? [];
+    el.style.setProperty('--columns', String(stickerColumns(kinds.length)));
+    for (const kind of kinds) {
+      const sticker = poiStickerUrl(kind);
+      if (!sticker) continue;
       const image = document.createElement('img');
       image.alt = '';
       image.draggable = false;

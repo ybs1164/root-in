@@ -84,6 +84,7 @@ import { withStageLock, type StagedCourseMap } from './map/stagedCourseMap';
 import { useMapStage } from './hooks/useMapStage';
 import { useStageMarks } from './hooks/useStageMarks';
 import { DONG_GROW_MAX, type StageMark } from './domain/stageMarks';
+import { mapSpots } from './domain/mapSpots';
 import { NEARBY_PLACES_SHOWN } from './domain/mapStage';
 import { pointPlace, type PlaceSearchService } from './services/placeSearch/placeSearchService';
 import { withRecentCategory } from './services/settingsRepository';
@@ -758,7 +759,10 @@ export default function App() {
   // A, B and C: each piece shaded by my pings in it; names (and on A and B newest pings) on it.
   // (Placed for the step's fit, like its areas: zooming doesn't reshuffle them.)
   const tapSpot = useRef<(mark: StageMark) => void | Promise<void>>(() => {});
-  const stageMarks = useStageMarks(mapStage.stage, storedPings, mapStage.areaViewport ?? viewport);
+  // My places as one sticker mark each (their pings and pin together). A route
+  // on show or in the making has the pins instead: they're what it's made from.
+  const spots = useMemo(() => (routeMode ? null : mapSpots(storedPings, pins, new Set(shownPins.map((p) => p.id)))), [routeMode, storedPings, pins, shownPins]);
+  const stageMarks = useStageMarks(mapStage.stage, storedPings, spots, mapStage.areaViewport ?? viewport);
   const areaStage = useMemo(() => {
     const drawn = mapStage.areaStage;
     const shown = mapStage.stage;
@@ -890,8 +894,9 @@ export default function App() {
   }, [editKey]);
 
   useEffect(() => {
-    mapRef.current?.setPins(pinMarkers);
-  }, [pinMarkers, mapProvider]);
+    // Off a route, the places' own marks (`mapSpots`) stand for the pins: both would draw each place twice.
+    mapRef.current?.setPins(routeMode ? pinMarkers : []);
+  }, [pinMarkers, routeMode, mapProvider]);
 
   // My looks in the open group (pressed pings and lines), and my own row in it.
   const { looksOf, myGroupRow, setGroupLook } = useGroupLooks(openGroup, myId);
@@ -936,7 +941,7 @@ export default function App() {
       if (inRoute.has(placeOf.get(el.dataset.pinId ?? '') ?? '')) el.dataset.inRoute = '';
       else delete el.dataset.inRoute;
     });
-  }, [editPlaces, pinMarkers, pins, mapProvider]);
+  }, [editPlaces, pinMarkers, routeMode, pins, mapProvider]);
 
   // Once the first screen is up and quiet, the other screens' code is fetched ahead of their first opening.
   useEffect(() => {

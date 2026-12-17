@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ExcludedPlace } from '../domain/privacy';
-import { loadPings, onPingRemoved, onPingsChanged, parsePing, recordPing, recordPlacePing, removePing, removePingsOfPin, todayPingOfPin } from './pingRepository';
+import { addPingKind, loadPings, onPingRemoved, onPingsChanged, parsePing, recordPing, recordPlacePing, removePing, removePingsOfPin, todayPingOfPin } from './pingRepository';
 import { onLocalWrote } from './syncBus';
 
 const place = { id: 'p1', name: '카페', center: [127.05, 37.54] as [number, number], address: '서울 성동구 성수동 1' };
@@ -42,6 +42,14 @@ describe('pingRepository', () => {
     recordPing(cafe, [], now);
     expect(todayPingOfPin('pin-cafe', now)).toBe(loadPings()[2].id);
     expect(todayPingOfPin('pin-cafe', new Date(2026, 9, 9))).toBeNull();
+  });
+
+  it('keeps another sticker sent from the same place that day beside the first, once', () => {
+    recordPing({ ...cafe, place: { ...place, kind: 'cafe' } }, [], now);
+    const { id } = loadPings()[0];
+    for (const kind of ['cafe', 'bar', 'bar'] as const) addPingKind(id, kind);
+    expect(loadPings()[0]).toMatchObject({ kind: 'cafe', moreKinds: ['bar'] });
+    expect(parsePing({ ...loadPings()[0], moreKinds: ['bar', 'nope', 'cafe', 3] })?.moreKinds).toEqual(['bar']);
   });
 
   it('takes a ping out of its day with its ✕', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StoredPing } from './dayPings';
-import { AREA_STICKERS_MAX, DONG_GROW_MAX, pickAreaStickers, pingSpots, stageGrow, stickerBudget } from './stageMarks';
+import { mapSpots } from './mapSpots';
+import { AREA_STICKERS_MAX, DONG_GROW_MAX, pickAreaStickers, pingSpots, stageGrow, stickerBudget, stickerGridSize } from './stageMarks';
 
 let n = 0;
 const ping = (kind: string, lon: number, lat = 37.5): StoredPing =>
@@ -64,8 +65,16 @@ describe('pickAreaStickers', () => {
 
 describe('pingSpots', () => {
   it('names the places only when asked (C and D), cut short', () => {
-    const by = new Map([['a', [{ ...ping('cafe', 127), name: '아주아주긴카페이름입니다' }]]]);
-    expect(pingSpots(by)[0].caption).toBeUndefined();
-    expect(pingSpots(by, true)[0].caption).toBe('아주아주긴카페이름…');
+    const spots = mapSpots([{ ...ping('cafe', 127), name: '아주아주긴카페이름입니다' }], [], new Set());
+    expect(pingSpots(spots)[0].caption).toBeUndefined();
+    expect(pingSpots(spots, true)[0].caption).toBe('아주아주긴카페이름…');
+  });
+});
+
+describe('stickerGridSize', () => {
+  it('lays up to three in a row, four two by two', () => {
+    expect(stickerGridSize(1, 22)).toEqual({ w: 22, h: 22 });
+    expect(stickerGridSize(3, 22)).toEqual({ w: 70, h: 22 });
+    expect(stickerGridSize(4, 22)).toEqual({ w: 46, h: 46 });
   });
 });
