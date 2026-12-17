@@ -72,9 +72,11 @@ export function useGroupFit({ openGroup, picked, ping: tapped, day, atlasRef, at
       if (ping && marker && box) {
         const at = marker.getBoundingClientRect().top;
         const head = Math.min(at, ...[...marker.children].map((c) => c.getBoundingClientRect().top));
+        // Stickers in rows under the spot need their room over the pass too.
+        const foot = Math.max(at, ...[...marker.querySelectorAll('.group-ping__sticker')].map((c) => c.getBoundingClientRect().bottom)) - at;
         const above = document.querySelector('.group-photo-panel')?.getBoundingClientRect().bottom ?? box.top + GROUP_TITLE_PX;
         const below = document.querySelector('.member-pass, .group-rail')?.getBoundingClientRect().top ?? box.bottom;
-        return atlasRef.current?.focus(markKey(tapped.member, tapped.seq), { top: above - box.top + (at - head) + 12, right: 0, bottom: Math.max(0, box.bottom - below), left: 0 });
+        return atlasRef.current?.focus(markKey(tapped.member, tapped.seq), { top: above - box.top + (at - head) + 12, right: 0, bottom: Math.max(0, box.bottom - below) + foot, left: 0 });
       }
       atlasRef.current?.fit(keys, box && window.innerHeight <= SHORT_SCREEN_PX ? shortPadding(box, side) : padding, memberToMember ? STEP_GLIDE_MS : undefined);
     });

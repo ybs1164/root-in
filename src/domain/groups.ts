@@ -23,6 +23,8 @@ export interface GroupPing {
    * Photos sent before that, mine only: found on this phone (`withPlaceKinds`).
    */
   kind?: PlaceKind;
+  /** A merged place: the sticker sent with each of its photos (`pingPhotos`), same order; null = that photo had none. */
+  kinds?: (PlaceKind | null)[];
 }
 
 /**
@@ -189,7 +191,7 @@ export const GROUP_LIMITS = { name: 12, alias: 20, members: 20, pingsPerMember: 
  */
 export const SAME_PLACE_M = 50;
 
-/** A place two or more members pinged: one ping on the map for all of them. */
+/** A place pinged more than once (by one member or several): one ping on the map for all of them. */
 export interface SharedPlace {
   /** Where its one ping stands: the earliest of its pings' spots, so it stays put as more come. */
   center: [number, number];
@@ -198,12 +200,14 @@ export interface SharedPlace {
 }
 
 /**
- * Places at least two members pinged (each within `SAME_PLACE_M` of another
+ * Places with two or more pings (each within `SAME_PLACE_M` of another
  * ping there — chained, so three friends a few metres apart in a row are
  * one place). Their pings land a little apart (each phone's own fix, or the
  * same café found on Kakao and on the OSM fallback), which zoomed in read as
  * different spots: the map draws each such place as one aurora ping at one
- * spot (2026-11-01). One member's own repeat visits alone don't make one.
+ * spot (2026-11-01). One member's own pings there make one too (2026-12-17 —
+ * the shop next door, or coming back: drawn apart, the last one's sticker
+ * covered the others), in their own colour rather than the aurora.
  */
 export function sharedPlaces(members: readonly GroupMember[]): SharedPlace[] {
   const all = members.flatMap((member) => member.pings.map((ping, seq) => ({ member, seq, ping })));
@@ -220,9 +224,10 @@ export function sharedPlaces(members: readonly GroupMember[]): SharedPlace[] {
     groups.set(k, [...(groups.get(k) ?? []), p]);
   });
   return [...groups.values()]
-    .filter((ps) => new Set(ps.map((p) => p.member.userId)).size >= 2)
+    .filter((ps) => ps.length >= 2)
     .map((ps) => {
-      const sorted = [...ps].sort((x, y) => x.ping.at.localeCompare(y.ping.at));
+      // By when each began (a merged ping's `at` is its newest photo's): another photo there moves nobody.
+      const sorted = [...ps].sort((x, y) => pingLookKey(x.ping).localeCompare(pingLookKey(y.ping)));
       return { center: sorted[0].ping.center, pings: sorted.map(({ member, seq }) => ({ member, seq })) };
     });
 }
@@ -298,6 +303,8 @@ export function mergeSamePlace(pings: readonly GroupPing[]): GroupPing[] {
     if (name) merged.name = name;
     const kind = p.kind ?? last.kind;
     if (kind) merged.kind = kind;
+    const kinds = [...photoKinds(last), ...photoKinds(p)];
+    if (kinds.some((k) => k)) merged.kinds = kinds;
     if (photos.length) merged.photo = photos[photos.length - 1], merged.photoAts = photoAts;
     if (photos.length > 1) merged.photos = photos;
     out[out.length - 1] = merged;
@@ -323,6 +330,15 @@ export function photoKey(url: string | undefined): string | null {
 
 /** The photos to draw over a ping, oldest first: all of them, or its one. */
 export const pingPhotos = (ping: GroupPing): string[] => ping.photos ?? (ping.photo ? [ping.photo] : []);
+
+/** The sticker sent with each of `pingPhotos(ping)`. */
+const photoKinds = (ping: GroupPing): (PlaceKind | null)[] => ping.kinds ?? pingPhotos(ping).map(() => ping.kind ?? null);
+
+/** Every sticker a ping is drawn with: one per photo sent with one, oldest first (none of them = the place's own, if any). */
+export function pingStickers(ping: GroupPing): { kind: PlaceKind; photo?: number }[] {
+  const each = photoKinds(ping).flatMap((kind, photo) => (kind ? [{ kind, photo }] : []));
+  return each.length || !ping.kind ? each : [{ kind: ping.kind }];
+}
 
 /** Each photo in a member's day, oldest first, with its place and stack index for map selection. */
 export function memberPhotoItems(pings: readonly GroupPing[]): { seq: number; photo: number; url: string }[] {

@@ -11609,11 +11609,12 @@ button.group-photo-panel__photo {
   top: calc(-149px - var(--stack, 0) * var(--stack-step));
 }
 
-/* A shared place's stickers (2026-12-13): each member's own, side by side
-   on the spot (`--shift`), a little over the one before and tilted a touch;
-   the faces and the aurora photos lift over them. */
+/* A spot with several stickers: a column per member side by side on the
+   spot (`--shift`), each further one of theirs a row down (`--drop`), a
+   little over the one before and tilted a touch; the faces and the photos
+   stay over the first row. */
 .group-ping__sticker--shared {
-  translate: var(--shift, 0) 0;
+  translate: var(--shift, 0) var(--drop, 0);
   rotate: var(--tilt, 0deg);
   transform-origin: 50% 100%;
 }
@@ -12382,7 +12383,7 @@ button.group-photo-panel__photo {
 .group-ping__label {
   position: absolute;
   left: 50%;
-  top: calc(100% + 5px);
+  top: calc(100% + 5px + var(--sticker-drop, 0px));
   max-width: 140px;
   overflow: hidden;
   color: var(--text);
@@ -12403,7 +12404,7 @@ button.group-photo-panel__photo {
 
 /* The face marker is a point: its name goes just under the spot. */
 .group-ping--face .group-ping__label {
-  top: 9px;
+  top: calc(9px + var(--sticker-drop, 0px));
 }
 
 /* The gallery (PhotoGallery): the camera's photos over the whole screen,

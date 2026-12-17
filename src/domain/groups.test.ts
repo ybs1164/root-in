@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstFreeColor, takenColors, MEMBER_COLORS, MEMBER_COLOR_NAMES, cleanGroupName, focusPoints, groupPingCount, memberColor, tilePaths, newPingCount, newMemberPings, photoPings, passRoute, viewerStep, groupPingKey, groupPingKeys, sharedPlaces, mergeSamePlace, photoPlaces, pingPhotos, memberPhotoItems, metPairs, photoKey, placeTime, isGroupBirthday, readPingDays, withMyPingDays, dayPingers, orderGroups, moveId, withoutPhotos, withPlaceKinds, pingLookKey, edgeLookKey, withGroupLook, readGroupLooks, readGroupCoverOverride, withCoverOverrides, effectiveCover, coverTintClass, groupTheme, type Group } from './groups';
+import { firstFreeColor, takenColors, MEMBER_COLORS, MEMBER_COLOR_NAMES, cleanGroupName, focusPoints, groupPingCount, memberColor, tilePaths, newPingCount, newMemberPings, photoPings, passRoute, viewerStep, groupPingKey, groupPingKeys, sharedPlaces, mergeSamePlace, photoPlaces, pingPhotos, pingStickers, memberPhotoItems, metPairs, photoKey, placeTime, isGroupBirthday, readPingDays, withMyPingDays, dayPingers, orderGroups, moveId, withoutPhotos, withPlaceKinds, pingLookKey, edgeLookKey, withGroupLook, readGroupLooks, readGroupCoverOverride, withCoverOverrides, effectiveCover, coverTintClass, groupTheme, type Group } from './groups';
 
 const member = (userId: string, slot: number, pings: [number, number][]) => ({
   userId,
@@ -129,6 +129,18 @@ describe('withPlaceKinds', () => {
       { at: '2026-12-12T02:00:00.000Z', center: near, name: '카페', photo: 'b.jpg' },
     ]);
     expect(merged.kind).toBe('cafe');
+    expect(pingStickers(merged)).toEqual([{ kind: 'cafe', photo: 0 }]);
+  });
+
+  it('keeps every photo\'s own sticker when photos from one place merge', () => {
+    const [merged] = mergeSamePlace([
+      { at, center: here, name: '카페', photo: 'a.jpg', kind: 'cafe' },
+      { at: '2026-12-12T02:00:00.000Z', center: near, name: '카페', photo: 'b.jpg' },
+      { at: '2026-12-12T03:00:00.000Z', center: near, name: '카페', photo: 'c.jpg', kind: 'bar' },
+      { at: '2026-12-12T04:00:00.000Z', center: near, name: '카페', photo: 'd.jpg', kind: 'bar' },
+    ]);
+    expect(merged.kinds).toEqual(['cafe', null, 'bar', 'bar']);
+    expect(pingStickers(merged)).toEqual([{ kind: 'cafe', photo: 0 }, { kind: 'bar', photo: 2 }, { kind: 'bar', photo: 3 }]);
   });
 });
 
@@ -319,9 +331,10 @@ describe('sharedPlaces', () => {
     expect(sharedPlaces([a, b, c])[0].pings).toHaveLength(3);
   });
 
-  it("doesn't count one member's own pings at the same place", () => {
+  it("makes one member's own pings at the same place one place too, a lone ping none", () => {
     const a = member('a', 0, [[127.0, 37.5], [127.0001, 37.5]]);
-    expect(sharedPlaces([a, member('b', 1, [[128, 36]])])).toEqual([]);
+    const places = sharedPlaces([a, member('b', 1, [[128, 36]])]);
+    expect(places.map((p) => p.pings.map(({ member: m, seq }) => [m.userId, seq]))).toEqual([[['a', 0], ['a', 1]]]);
   });
 });
 

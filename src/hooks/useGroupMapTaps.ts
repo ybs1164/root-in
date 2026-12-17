@@ -25,13 +25,14 @@ export function useGroupMapTaps(
       let found: GroupPlace | null = null;
       for (const p of document.querySelectorAll<HTMLElement>('.group-ping')) {
         if (!p.dataset.member) continue;
-        const parts = [...p.querySelectorAll<HTMLElement>('.group-ping__photo, .group-ping__face, .group-ping__pin, .group-ping__sticker')].filter((c) => getComputedStyle(c).visibility !== 'hidden');
+        // Last drawn first: where stickers overlap, the one on top.
+        const parts = [...p.querySelectorAll<HTMLElement>('.group-ping__photo, .group-ping__face, .group-ping__pin, .group-ping__sticker')].filter((c) => getComputedStyle(c).visibility !== 'hidden').reverse();
         const within = (c: HTMLElement) => {
           const r = c.getBoundingClientRect();
           return x >= r.left - 6 && x <= r.right + 6 && y >= r.top - 6 && y <= r.bottom + 6;
         };
         if (!parts.some(within)) continue;
-        // One of a place's stacked photos: that photo, not just the newest.
+        // One of a place's stacked photos (or the sticker sent with it): that photo, not just the newest.
         const photo = parts.find((c) => c.dataset.photo !== undefined && within(c));
         // On a shared place a photo or face says whose it is; its pin is the place's first ping.
         const whose = photo?.dataset.member ? photo : parts.find((c) => c.dataset.member && within(c));

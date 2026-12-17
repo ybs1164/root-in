@@ -112,7 +112,7 @@ export interface GroupPingMark {
   /** CSS colour of the member. */
   color: string;
   /** Their latest ping: drawn as their face (their profile photo, or the default one). */
-  face?: { photo: string | null };
+  face?: { photo: string | null; /** On a spot with several of their pings: which one the face is. */ seq?: number };
   /** Someone else is picked: this one steps back. */
   faded?: boolean;
   /** The place's name under it (the picked member's pings only). */
@@ -132,8 +132,12 @@ export interface GroupPingMark {
   ghost?: boolean;
   /** A shared place: the members who are there now (it's their latest ping), in a row over its ping. */
   faces?: { member: string; seq: number; color: string; photo: string | null }[];
-  /** A shared place: each member's sticker for it (first come first), side by side and a little overlapping, on the spot. */
-  stickers?: { member: string; seq: number; kind: PlaceKind }[];
+  /**
+   * The stickers of a spot with several: a column per member (first come
+   * first), side by side and a little overlapping; row 0 stands on the spot,
+   * each further one of the same member's goes a row down.
+   */
+  stickers?: { member: string; seq: number; kind: PlaceKind; /** Which of that ping's photos it came with. */ photo?: number; column: number; row: number }[];
   /** A shared place: whose ping each of `photos` came from, and which of that ping's photos it is. */
   photoOf?: { member: string; seq: number; photo: number }[];
   /** The shape its member long-pressed it into in this group (not on a face or a shared place); none = the pin. */
@@ -332,42 +336,51 @@ function faceElement(photo: string | null): HTMLElement {
   return face;
 }
 
-/** How far apart a shared place's stickers stand (44px wide, so they overlap a little). */
-const SHARED_STICKER_STEP_PX = 30;
+/** How far apart a spot's stickers stand, across and down (44px wide and high, so they overlap a little). */
+const STICKER_STEP_PX = { column: 30, row: 34 };
 
 /**
- * A shared place's stickers, one per member, in a row centred on the spot:
- * each a little over the one before, tilted a touch either way, and each
- * telling a tap whose it is. A picture that fails is dropped; if none is
- * left, the place's aurora pin comes back. Returns whether any is drawn.
+ * A spot's stickers: a column per member, centred on the spot, their further
+ * ones going down it — each a little over the one before, tilted a touch
+ * either way, and telling a tap whose (and which photo's) it is. One alone
+ * stands straight. A picture that fails is dropped; if none is left, the
+ * plain pin comes back (or the face's own tail). Returns whether any is drawn.
  */
-function sharedStickers(el: HTMLElement, stickers: NonNullable<GroupPingMark['stickers']>): boolean {
-  const arts = stickers.flatMap((s, i) => {
+function appendStickers(el: HTMLElement, mark: GroupPingMark): boolean {
+  const all = mark.stickers ?? (mark.kind ? [{ member: mark.member, seq: mark.seq, kind: mark.kind, photo: undefined, column: 0, row: 0 }] : []);
+  const drawn = all.flatMap((s) => {
     const url = poiStickerUrl(s.kind);
-    if (!url) return [];
+    return url ? [{ ...s, url }] : [];
+  });
+  if (!drawn.length) return false;
+  const columns = Math.max(...drawn.map((s) => s.column)) + 1;
+  // Row by row, so a lower sticker lies over the one above it.
+  for (const s of [...drawn].sort((a, b) => a.row - b.row || a.column - b.column)) {
     const art = document.createElement('span');
-    art.className = 'group-ping__sticker group-ping__sticker--shared';
-    art.dataset.member = s.member;
-    art.dataset.seq = String(s.seq);
+    art.className = 'group-ping__sticker';
+    if (drawn.length > 1) {
+      art.classList.add('group-ping__sticker--shared');
+      art.style.setProperty('--shift', `${(s.column - (columns - 1) / 2) * STICKER_STEP_PX.column}px`);
+      art.style.setProperty('--drop', `${s.row * STICKER_STEP_PX.row}px`);
+      art.style.setProperty('--tilt', `${(s.column + s.row) % 2 ? 6 : -6}deg`);
+    }
+    if (mark.stickers) {
+      art.dataset.member = s.member;
+      art.dataset.seq = String(s.seq);
+      if (s.photo !== undefined) art.dataset.photo = String(s.photo);
+    }
     const image = document.createElement('img');
     image.alt = '';
     image.draggable = false;
     image.decoding = 'async';
-    image.src = url;
-    art.append(image);
-    return [{ art, image, i }];
-  });
-  if (!arts.length) return false;
-  const n = arts.length;
-  arts.forEach(({ art, image }, k) => {
-    art.style.setProperty('--shift', `${(k - (n - 1) / 2) * SHARED_STICKER_STEP_PX}px`);
-    art.style.setProperty('--tilt', n === 1 ? '0deg' : `${k % 2 ? 6 : -6}deg`);
+    image.src = s.url;
     image.addEventListener(
       'error',
       () => {
         art.remove();
         if (el.querySelector('.group-ping__sticker')) return;
         el.classList.remove('has-sticker');
+        if (mark.face) return;
         const pin = document.createElement('span');
         pin.className = 'group-ping__pin';
         pin.innerHTML = pinGlyphSvg('pin');
@@ -375,8 +388,11 @@ function sharedStickers(el: HTMLElement, stickers: NonNullable<GroupPingMark['st
       },
       { once: true },
     );
+    art.append(image);
     el.append(art);
-  });
+  }
+  // The name goes under the lowest row.
+  el.style.setProperty('--sticker-drop', `${Math.max(...drawn.map((s) => s.row)) * STICKER_STEP_PX.row}px`);
   el.classList.add('has-sticker');
   return true;
 }
@@ -395,39 +411,16 @@ export function createGroupPingElement(mark: GroupPingMark): HTMLElement {
   el.dataset.member = mark.member;
   el.dataset.seq = String(mark.seq);
   el.setAttribute('aria-hidden', 'true');
-  const sticker = mark.kind && (!mark.shape || mark.face) ? poiStickerUrl(mark.kind) : null;
-  if (sticker) {
-    // The place's sticker standing on the spot, as on the main map (the face, if any, above it).
-    el.classList.add('has-sticker');
-    const art = document.createElement('span');
-    art.className = 'group-ping__sticker';
-    const image = document.createElement('img');
-    image.alt = '';
-    image.draggable = false;
-    image.decoding = 'async';
-    image.src = sticker;
-    // A missing picture: back to the plain pin (or the face's own tail).
-    image.addEventListener(
-      'error',
-      () => {
-        el.classList.remove('has-sticker');
-        art.remove();
-        if (!mark.face) {
-          const pin = document.createElement('span');
-          pin.className = 'group-ping__pin';
-          pin.innerHTML = pinGlyphSvg('pin');
-          el.prepend(pin);
-        }
-      },
-      { once: true },
-    );
-    art.append(image);
-    el.append(art);
-  }
-  const shared = !sticker && mark.stickers?.length ? sharedStickers(el, mark.stickers) : false;
+  // The place's sticker(s) standing on the spot, as on the main map (the face, if any, above).
+  const stickered = (!mark.shape || !!mark.face) && appendStickers(el, mark);
   if (mark.face) {
-    el.append(faceElement(mark.face.photo));
-  } else if (!sticker && !shared) {
+    const face = faceElement(mark.face.photo);
+    if (mark.face.seq !== undefined) {
+      face.dataset.member = mark.member;
+      face.dataset.seq = String(mark.face.seq);
+    }
+    el.append(face);
+  } else if (!stickered) {
     // A ping, not a bare dot: the pin glyph in the member's colour, its tip on the spot.
     // Or the shape long-pressed for it: a dot, star or heart centred on the
     // spot; 투명 keeps the pin's box (still pressable) with nothing drawn.

@@ -1,9 +1,24 @@
 import type { GroupLine } from '../components/GroupLines';
-import { edgeLookKey, memberColor, photoPings, pingLookKey, pingPhotos, sharedPlaces, type Group, type GroupLooks, type GroupMember, type SharedPlace } from '../domain/groups';
+import { edgeLookKey, memberColor, photoPings, pingLookKey, pingPhotos, pingStickers, sharedPlaces, type Group, type GroupLooks, type GroupMember, type SharedPlace } from '../domain/groups';
 import type { GroupPingMark } from './courseMap';
 
 /** The ping tapped on a group's map (and, on a stack of photos, which photo). */
 type TappedPing = { member: string; seq: number; photo?: number } | null;
+
+/** Stickers for one spot: a column per member (first come first), each one's own going down its column. */
+function stickerGrid(pings: { member: GroupMember; seq: number }[]): GroupPingMark['stickers'] {
+  const out: NonNullable<GroupPingMark['stickers']> = [];
+  /** Each member's stickers so far; their place in it is their column. */
+  const columns = new Map<string, number>();
+  for (const { member, seq } of pings) {
+    for (const { kind, photo } of pingStickers(member.pings[seq])) {
+      const row = columns.get(member.userId) ?? 0;
+      columns.set(member.userId, row + 1);
+      out.push({ member: member.userId, seq, kind, photo, column: [...columns.keys()].indexOf(member.userId), row });
+    }
+  }
+  return out.length ? out : undefined;
+}
 
 /**
  * An open group's map: every member's pings (their latest as their face), the
@@ -12,7 +27,9 @@ type TappedPing = { member: string; seq: number; photo?: number } | null;
  * A place two or more members pinged is one aurora ping at one spot
  * (`sharedPlaces`): whoever is there now in a row over it, and over them
  * every photo sent from there by anyone, in the order they were taken; on
- * the spot, each member's own sticker for the place, a little overlapping.
+ * the spot, the stickers sent with them: a column per member, side by side,
+ * each further one of theirs a row down (`stickerGrid`). One member's own
+ * pings a few steps apart are one ping the same way, in their colour.
  * Each member's own ping there stays as an invisible point under it, where
  * their lines meet.
  */
@@ -40,28 +57,25 @@ export function buildGroupMarks(
       .sort((a, b) => a.at.localeCompare(b.at));
     const hit = place.pings.find((p) => isTapped(p.member.userId, p.seq));
     // The tapped photo, or (from the pin or a face) that ping's newest.
-    // Each member's sticker for the place (their latest ping there that has one),
-    // in the order they first came: drawn side by side, a little overlapping.
-    const kinds = new Map<string, { member: string; seq: number; kind: NonNullable<GroupPingMark['kind']> }>();
-    for (const { member, seq } of place.pings) {
-      const kind = member.pings[seq].kind;
-      if (kind) kinds.set(member.userId, { member: member.userId, seq, kind });
-    }
     const hitPhoto = hit && (tapped?.photo ?? pingPhotos(hit.member.pings[hit.seq]).length - 1);
     const selectedPhoto = hit ? photos.findIndex((p) => p.of.member === hit.member.userId && p.of.seq === hit.seq && p.of.photo === hitPhoto) : -1;
+    // Only one member's: their own colour, and their face over it as on any ping of theirs.
+    const together = place.pings.some((p) => p.member.userId !== first.member.userId);
+    const named = !together && hit ? hit : inIt;
+    const here = place.pings.filter(({ member, seq }) => seq === member.pings.length - 1);
     return {
       member: first.member.userId,
       seq: first.seq,
       center: place.center,
       color: memberColor(first.member.color),
-      together: true,
+      together,
       faded: !!picked && !inIt,
-      label: inIt ? inIt.member.pings[inIt.seq].name : undefined,
-      faces: place.pings
-        .filter(({ member, seq }) => seq === member.pings.length - 1)
-        .map(({ member, seq }) => ({ member: member.userId, seq, color: memberColor(member.color), photo: member.photo })),
+      label: inIt && named ? named.member.pings[named.seq].name : undefined,
+      face: !together && here.length ? { photo: first.member.photo, seq: here[0].seq } : undefined,
+      faces: together ? here.map(({ member, seq }) => ({ member: member.userId, seq, color: memberColor(member.color), photo: member.photo })) : undefined,
+      shape: together || here.length ? undefined : looksOf(first.member)?.pings[pingLookKey(first.member.pings[first.seq])],
       photos: photos.length ? photos.map((p) => p.url) : undefined,
-      stickers: kinds.size ? [...kinds.values()] : undefined,
+      stickers: stickerGrid(place.pings),
       photoOf: photos.length ? photos.map((p) => p.of) : undefined,
       selected: !!hit,
       selectedPhoto: selectedPhoto >= 0 ? selectedPhoto : undefined,
@@ -87,6 +101,8 @@ export function buildGroupMarks(
         shape: i === m.pings.length - 1 ? undefined : looksOf(m)?.pings[pingLookKey(p)],
         // The place's sticker (mine, as this phone knows it): drawn in place of the plain pin.
         kind: p.kind,
+        // Several photos from there, each with its sticker: all of them, one under the other.
+        stickers: pingStickers(p).length > 1 ? stickerGrid([{ member: m, seq: i }]) : undefined,
         selected: isTapped(m.userId, i),
         selectedPhoto: isTapped(m.userId, i) ? tapped?.photo : undefined,
       };
