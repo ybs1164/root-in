@@ -239,9 +239,10 @@ export type GroupDayStatus = 'loading' | 'ready' | 'error';
 /**
  * A past day's groups for a group's map paged back with its `<` `>`: read
  * once per day asked (a day gone by hardly changes), null = today (the live
- * list above). Answers for a day no longer asked are dropped.
+ * list above). Answers for a day no longer asked are dropped. A new `version`
+ * reads the day again (photos were just added to it).
  */
-export function useGroupsOnDay(user: AuthUser | null, day: string | null, service: GroupService = defaultService): { status: GroupDayStatus; groups: Group[] } {
+export function useGroupsOnDay(user: AuthUser | null, day: string | null, service: GroupService = defaultService, version = 0): { status: GroupDayStatus; groups: Group[] } {
   const [state, setState] = useState<{ day: string | null; status: GroupDayStatus; groups: Group[] }>({ day: null, status: 'loading', groups: [] });
   const userId = user?.id ?? null;
   useEffect(() => {
@@ -262,7 +263,7 @@ export function useGroupsOnDay(user: AuthUser | null, day: string | null, servic
     return () => {
       live = false;
     };
-  }, [day, service, userId]);
+  }, [day, service, userId, version]);
   if (state.day === day) return state;
   const kept = day ? recall<Group[]>(dayKey(day)) : undefined;
   return kept ? { status: 'ready', groups: kept } : { status: 'loading', groups: [] };

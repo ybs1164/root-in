@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { deletePingPhoto, loadPingPhotos, MAX_PING_PHOTOS, onPingPhotosChanged, savePingPhoto } from './pingPhotoRepository';
+import { deletePingPhoto, loadPingPhotos, MAX_PING_PHOTOS, onPingPhotosChanged, savePingPhoto, savePingPhotos } from './pingPhotoRepository';
 
 const jpeg = (n: number) => `data:image/jpeg;base64,${'A'.repeat(n)}`;
 const srcs = (id: string) => (loadPingPhotos()[id] ?? []).map((p) => p.src);
@@ -50,5 +50,17 @@ describe('pingPhotoRepository', () => {
     const kept = Object.keys(loadPingPhotos());
     expect(kept).toHaveLength(MAX_PING_PHOTOS);
     expect(kept[0]).toBe('p3');
+  });
+
+  it('takes an upload at once: sorted by when each was taken, the same one not twice', () => {
+    const at = (h: number) => new Date(`2026-12-27T0${h}:00:00Z`);
+    const batch = [
+      { pingId: 'a', src: jpeg(4), at: at(5) },
+      { pingId: 'a', src: jpeg(6), at: at(3) },
+    ];
+    savePingPhotos(batch, new Set(['a']));
+    savePingPhotos(batch, new Set(['a']));
+    expect(srcs('a')).toEqual([jpeg(6), jpeg(4)]);
+    expect(new Set(loadPingPhotos().a.map((p) => p.id)).size).toBe(2);
   });
 });

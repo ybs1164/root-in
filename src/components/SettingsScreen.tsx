@@ -224,7 +224,7 @@ export default function SettingsScreen({ profile, onChange, account, privacy, lo
                 if (!window.confirm(warning)) return;
                 // The account goes first: if that fails, this device keeps its data too.
                 if (signedIn && !(await account.deleteAccount())) return;
-                clearAppData();
+                await clearAppData();
                 window.location.reload();
               }}
             >

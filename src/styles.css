@@ -4345,10 +4345,12 @@ button:disabled {
   left: 50%;
   top: calc(76px + var(--safe-top));
   z-index: 30;
+  width: max-content;
   max-width: calc(100% - 32px);
   padding: 10px 16px;
   border-radius: 12px;
   background: var(--text);
+  word-break: keep-all;
   color: var(--bg);
   --icon-ink: currentColor;
   font-size: 14px;
@@ -14482,7 +14484,8 @@ button.group-photo-panel__photo {
 
   .group-rail {
     left: var(--safe-left);
-    right: calc(50% + 48px);
+    /* Clear of the camera and 사진 추가 beside it. */
+    right: calc(50% + 100px);
     bottom: calc(var(--safe-bottom) + 30px);
   }
 
@@ -15468,5 +15471,870 @@ button.group-photo-panel__photo {
 @media (max-height: 560px) {
   .group-board__tools {
     right: calc(72px + var(--safe-right));
+  }
+}
+
+/* ---------- 사진 추가 (PhotoUploadScreen) ----------
+   Photos from the phone's album, laid out by day before they're added. The
+   button that opens it is a small round to the left of the big camera. */
+.group-view__upload {
+  position: fixed;
+  z-index: 21;
+  bottom: calc(var(--safe-bottom) + 28px);
+}
+
+@media (min-width: 900px) {
+  .group-view__upload {
+    bottom: 20px;
+  }
+}
+
+.upload {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  background: var(--bg);
+  color: var(--text);
+  --icon-ink: var(--icon);
+  animation: veil-in 0.2s ease both;
+}
+
+/* (No weight of its own: the popups inside keep their buttons' looks.) */
+:where(.upload, .upload-edit) :where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.upload__photo img,
+.upload__left img,
+.upload__reading-grid img,
+.upload-edit__head img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--surface-2);
+  -webkit-touch-callout: none;
+}
+
+.upload__head {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--safe-top) + 64px);
+  padding: calc(var(--safe-top) + 10px) 60px 6px;
+}
+
+.upload .upload__back {
+  position: absolute;
+  top: calc(var(--safe-top) + 12px);
+  left: calc(2px + var(--safe-left));
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+}
+
+.upload__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 400;
+}
+
+.upload__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.upload__days {
+  box-sizing: border-box;
+  width: min(100%, 560px);
+  margin: 0 auto;
+  padding: 0 calc(16px + var(--safe-right)) 32px calc(16px + var(--safe-left));
+}
+
+.upload__note,
+.upload__none {
+  margin: 4px 0 0;
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font-size: 14px;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.upload__none {
+  padding: 96px 24px 0;
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.upload__day {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 22px 0 4px;
+  font-weight: 400;
+}
+
+.upload__day b {
+  font-family: "Bebas Neue", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  font-size: 30px;
+  font-weight: 400;
+}
+
+.upload__day span {
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font-size: 14px;
+}
+
+/* A place: its time, a dot on the day's dotted line, its sticker, name and photos. */
+.upload__stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  gap: 16px;
+}
+
+.upload__stop time {
+  padding-top: 12px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.upload__stop::before,
+.upload__gap::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 53px;
+  border-left: 2px dotted color-mix(in srgb, var(--muted) 50%, var(--bg));
+}
+
+.upload__stop::after {
+  content: "";
+  position: absolute;
+  top: 17px;
+  left: 49px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--bg);
+}
+
+.upload .upload__place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 44px;
+  font-size: 17px;
+  text-align: left;
+}
+
+.upload__place > span:last-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload__place small {
+  flex: none;
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font-size: 13px;
+}
+
+.upload .place-sticker,
+.upload-edit .place-sticker {
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  translate: none;
+}
+
+.upload__photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 0 6px;
+}
+
+.upload__photo {
+  width: 68px;
+  height: 68px;
+  transition: scale 0.12s ease;
+}
+
+.upload__photo:active {
+  scale: 0.94;
+}
+
+.upload__photo.is-fresh {
+  animation: pop-in 0.32s var(--pop-ease) both;
+}
+
+.upload__gap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding-left: 62px;
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font-size: 13px;
+}
+
+.upload__gap.is-edge {
+  min-height: 8px;
+}
+
+/* A photo is held: the gaps open to take it, and the places take it whole. */
+.upload .upload__slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  margin: 5px 0;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text);
+  --icon-ink: var(--icon);
+  font-size: 15px;
+  animation: unfold 0.18s ease both;
+}
+
+.upload__slot em {
+  margin-left: auto;
+  font-size: 13px;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.upload .upload__into {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 14px;
+}
+
+.upload .upload__slot.is-hot {
+  background: var(--accent);
+  color: var(--on-accent);
+  --icon-ink: var(--on-accent-icon);
+}
+
+.upload .upload__into.is-hot {
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.upload__tray {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  padding: 16px calc(16px + var(--safe-right)) calc(20px + var(--safe-bottom)) calc(16px + var(--safe-left));
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  box-shadow: var(--shadow-up);
+}
+
+.upload__tray > * {
+  width: min(100%, 528px);
+  margin-inline: auto;
+}
+
+.upload__tray-title {
+  margin-block: 0 4px;
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.upload__tray-title b {
+  color: var(--icon);
+  --icon-ink: currentColor;
+  font-weight: 400;
+}
+
+.upload__left {
+  display: flex;
+  gap: 10px;
+  /* Room for the held photo's ring and lift inside the scroll box. */
+  margin-bottom: 12px;
+  padding: 12px 6px 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.upload__left button {
+  flex: none;
+  width: 76px;
+  text-align: left;
+  /* Sideways scrolls the strip; pulled up, it's ours (useDragOut). */
+  touch-action: pan-x;
+  transition: translate 0.18s var(--slide-ease);
+}
+
+.upload__left img {
+  height: 76px;
+  margin-bottom: 6px;
+}
+
+.upload__left small {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload__left small.is-missing {
+  color: var(--muted);
+  --icon-ink: var(--icon);
+}
+
+.upload__left .is-held {
+  translate: 0 -4px;
+}
+
+.upload__left .is-held img {
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 6px var(--accent);
+}
+
+.upload .upload__go,
+.upload-edit .upload-edit__foot button {
+  display: grid;
+  place-items: center;
+  min-height: 50px;
+  border-radius: 14px;
+  background: var(--btn-face);
+  box-shadow: var(--round-btn-shadow);
+  font-size: 17px;
+}
+
+.upload .upload__go,
+.upload-edit .upload-edit__foot .is-action {
+  background: var(--accent);
+  box-shadow: var(--round-btn-shadow-accent);
+  color: var(--on-accent);
+  --icon-ink: var(--on-accent-icon);
+}
+
+.upload .upload__go:disabled,
+.upload-edit .upload-edit__foot .is-action:disabled {
+  background: var(--surface-2);
+  box-shadow: none;
+  color: var(--muted);
+  --icon-ink: var(--icon);
+}
+
+.upload__ghost {
+  position: fixed;
+  top: -60px;
+  left: -42px;
+  z-index: 90;
+  width: 84px;
+  height: 84px;
+  border-radius: 12px;
+  object-fit: cover;
+  box-shadow: var(--dialog-shadow);
+  rotate: -4deg;
+  pointer-events: none;
+}
+
+/* Reading: every photo picked, each marked as it's read. */
+.upload__reading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  min-height: 0;
+  padding: 40px 28px calc(28px + var(--safe-bottom));
+  text-align: center;
+}
+
+.upload__reading h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 400;
+  word-break: keep-all;
+}
+
+.upload__reading-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 72px));
+  justify-content: center;
+  gap: 10px;
+  width: min(100%, 420px);
+  padding: 4px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.upload__reading-grid > span {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.upload__reading-grid img {
+  animation: veil-in 0.25s ease both;
+}
+
+.upload__reading-grid i {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--bg);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  --icon-ink: var(--on-accent-icon);
+  font-size: 14px;
+  font-style: normal;
+}
+
+.upload__reading-grid i.is-left {
+  border-color: var(--accent);
+  background: var(--bg);
+  color: var(--icon);
+  --icon-ink: currentColor;
+}
+
+.upload__reading dl {
+  display: flex;
+  gap: 36px;
+  margin: 0;
+}
+
+.upload__reading dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.upload__reading dt {
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font-size: 15px;
+}
+
+.upload__reading dd {
+  margin: 0;
+  font-size: 38px;
+  line-height: 1.2;
+}
+
+/* The time-and-place sheet: over the keyboard when it's up (--vv-*). */
+.upload-edit {
+  position: fixed;
+  inset: auto 0 calc(100% - var(--vv-top, 0px) - var(--vv-height, 100%)) 0;
+  box-sizing: border-box;
+  width: min(100%, 560px);
+  max-width: none;
+  max-height: min(calc(var(--vv-height, 100dvh) - 20px), 760px);
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  outline: none;
+  background: var(--surface);
+  color: var(--text);
+  --icon-ink: var(--icon);
+}
+
+.upload-edit[open] {
+  display: flex;
+  flex-direction: column;
+  animation: tray-up 0.26s var(--slide-ease) both;
+}
+
+.upload-edit::backdrop {
+  background: var(--backdrop);
+}
+
+.upload-edit__body {
+  /* As tall as what's in it, less when the sheet is full. ("flex: 1" starts
+     from nothing, and iPhone then folds the sheet up around it.) */
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 18px 18px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.upload-edit__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.upload-edit__head > img {
+  flex: none;
+  width: 84px;
+  height: 84px;
+}
+
+.upload-edit__head h3 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.upload-edit__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.upload-edit .upload-edit__days button,
+.upload-edit__days label {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.upload-edit .upload-edit__days .is-on {
+  background: var(--accent);
+  color: var(--on-accent);
+  --icon-ink: var(--on-accent-icon);
+}
+
+/* The phone's own date picker, under the chip's words. */
+.upload-edit__days input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.upload-edit__days input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.upload-edit .upload-edit__time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 6px;
+  font-size: 38px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.upload-edit__time svg {
+  transition: rotate 0.18s ease;
+}
+
+.upload-edit__time.is-open svg {
+  rotate: 180deg;
+}
+
+.upload-edit__slider {
+  margin: 14px 0 4px;
+  animation: unfold 0.18s ease both;
+}
+
+.upload-edit__slider > div {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+}
+
+.upload-edit .upload-edit__slider > div button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--btn-face);
+  box-shadow: var(--round-btn-shadow);
+}
+
+.upload-edit__slider input {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.upload-edit__slider input::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+}
+
+.upload-edit__slider input::-moz-range-track {
+  height: 8px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+}
+
+.upload-edit__slider input::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: -10px;
+  border: 4px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--lift-pick);
+  -webkit-appearance: none;
+}
+
+.upload-edit__slider input::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border: 4px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--lift-pick);
+}
+
+.upload-edit__slider p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font-size: 13px;
+}
+
+.upload-edit__slider p span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload-edit .upload-edit__slider p button {
+  flex: none;
+  min-height: 44px;
+  color: var(--text);
+  --icon-ink: var(--icon);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.upload-edit__find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin: 14px 0 6px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--surface-2);
+}
+
+.upload-edit__find:focus-within {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.upload-edit__find input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  --icon-ink: var(--icon);
+  font: inherit;
+  font-size: 16px;
+}
+
+.upload-edit__find input::placeholder {
+  color: var(--muted);
+}
+
+.upload-edit__places {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.upload-edit__label {
+  padding: 10px 6px 4px;
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font-size: 13px;
+}
+
+.upload-edit .upload-edit__opt {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 54px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  text-align: left;
+}
+
+.upload-edit .upload-edit__opt.is-on {
+  background: var(--accent-soft);
+}
+
+.upload-edit__opt > span:last-child {
+  min-width: 0;
+}
+
+.upload-edit__opt b,
+.upload-edit__opt small {
+  display: block;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upload-edit__opt small {
+  color: var(--muted);
+  --icon-ink: var(--icon);
+  font-size: 13px;
+}
+
+.upload-edit__opt i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+
+.upload-edit .upload-edit__drop {
+  display: block;
+  min-height: 44px;
+  margin: 8px auto 0;
+  padding: 0 14px;
+  color: var(--danger);
+  --icon-ink: currentColor;
+  font-size: 15px;
+}
+
+.upload-edit__foot {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+  padding: 12px 18px calc(20px + var(--safe-bottom));
+}
+
+/* A short screen (on its side): the sheet's rows and the photos beside each other. */
+@media (max-height: 560px) {
+  .upload__head {
+    min-height: calc(var(--safe-top) + 52px);
+    padding-top: calc(var(--safe-top) + 4px);
+  }
+
+  .upload .upload__back {
+    top: calc(var(--safe-top) + 4px);
+  }
+
+  /* The strip and the button side by side: more of the day stays in sight. */
+  .upload__tray {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(150px, auto);
+    align-items: center;
+    gap: 0 16px;
+    padding-top: 10px;
+    padding-bottom: calc(12px + var(--safe-bottom));
+  }
+
+  .upload__tray > * {
+    width: 100%;
+  }
+
+  .upload__tray-title {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .upload__left {
+    margin: 0;
+  }
+
+  .upload .upload__go {
+    grid-column: 2;
+    padding: 0 18px;
+  }
+
+  .upload__left button {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    column-gap: 8px;
+    align-content: center;
+    width: 128px;
+  }
+
+  .upload__left img {
+    grid-row: span 2;
+    height: 48px;
+    margin: 0;
+  }
+
+  .upload__reading {
+    gap: 12px;
+    padding-top: 0;
+  }
+
+  .upload__reading h2 br {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .upload,
+  .upload__photo.is-fresh,
+  .upload .upload__slot,
+  .upload-edit[open],
+  .upload-edit__slider,
+  .upload__reading-grid img {
+    animation: none;
   }
 }

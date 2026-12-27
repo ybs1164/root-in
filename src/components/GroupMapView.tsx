@@ -10,6 +10,7 @@ import PhotoPanel from './PhotoPanel';
 import { useGalleryDecors } from '../hooks/useGalleryPhotos';
 import { useDaySlide } from '../hooks/useDaySlide';
 import GalleryButton from './GalleryButton';
+import PhotoUploadButton from './PhotoUploadButton';
 import { TalkBadge, TalkBubbles } from './icons';
 
 /** How long 꾸미기's tools take to tuck back up into it (`pin-rail-out`, 0.16s). */
@@ -50,6 +51,8 @@ interface GroupMapViewProps {
   chatUnread?: number;
   /** The big camera at the bottom middle, as on We Now's list (sent to TODAY and this group to start with). */
   onCamera(): void;
+  /** 사진 추가, small to its left. */
+  onUpload(): void;
   /**
    * The panel's … on a place of mine: 사진 삭제 (the shown photo) or 핀 삭제
    * (the whole place), from this group only — App asks first.
@@ -95,7 +98,7 @@ const shownPhoto = (ping: GroupPing | undefined, photo?: number): string | undef
   return (photo !== undefined ? all[photo] : undefined) ?? ping?.photo;
 };
 
-export default function GroupMapView({ group, day, onDay, picked, me, newPings, onPick, place, onPlace, photoBig, onPhotoBig, onBack, onSettings, onCalendar, onGallery, onChat, chatUnread = 0, onCamera, onDelete, decorOn = false, onDecor, decorTools }: GroupMapViewProps) {
+export default function GroupMapView({ group, day, onDay, picked, me, newPings, onPick, place, onPlace, photoBig, onPhotoBig, onBack, onSettings, onCalendar, onGallery, onChat, chatUnread = 0, onCamera, onUpload, onDelete, decorOn = false, onDecor, decorTools }: GroupMapViewProps) {
   const pickedMember = group.members.find((m) => m.userId === picked) ?? null;
   // 꾸미기 off: its tools stay a moment to tuck back up into it (the map's category buttons' leave).
   const [leavingTools, setLeavingTools] = useState<ReactNode>(null);
@@ -167,6 +170,8 @@ export default function GroupMapView({ group, day, onDay, picked, me, newPings, 
       <button className="group-view__camera" aria-label="카메라" onClick={onCamera}>
         <Camera strokeWidth={2.2} aria-hidden />
       </button>
+
+      <PhotoUploadButton className="bar-btn group-view__upload" onOpen={onUpload} />
 
       <div className="group-view__title">
         {/* The name (and the day under it) opens the group's calendar, as TODAY's title opens its month. */}
