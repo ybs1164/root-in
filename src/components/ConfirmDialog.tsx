@@ -11,6 +11,8 @@ interface ConfirmDialogProps {
   detail?: ReactNode;
   /** The confirm half's word (확인 unless given)… */
   confirmLabel?: string;
+  /** The other half's word (취소 unless given). */
+  cancelLabel?: string;
   /** …and whether it's red (deleting, the default) or the accent (going somewhere). */
   tone?: 'danger' | 'action';
   /** The theme it wears, over the screen's own (`useThemeScope`): a group's confirm mounted outside the group's screen. */
@@ -27,7 +29,7 @@ interface ConfirmDialogProps {
  * sheet (and its slide-in transform), with Esc and focus handling built in.
  * Mount it to ask; it opens itself.
  */
-export default function ConfirmDialog({ label, message, detail, confirmLabel = '확인', tone = 'danger', theme, onConfirm, onClose }: ConfirmDialogProps) {
+export default function ConfirmDialog({ label, message, detail, confirmLabel = '확인', cancelLabel = '취소', tone = 'danger', theme, onConfirm, onClose }: ConfirmDialogProps) {
   // A group's own confirm wears the group's theme, wherever it's mounted.
   const scope = useThemeScope();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -70,7 +72,7 @@ export default function ConfirmDialog({ label, message, detail, confirmLabel = '
         )}
       </p>
       <div className="ticket-dialog__stub ticket-dialog__split">
-        <button onClick={() => dialogRef.current?.close()}>취소</button>
+        <button onClick={() => dialogRef.current?.close()}>{cancelLabel}</button>
         <button
           className={tone === 'danger' ? 'is-danger' : 'is-action'}
           onClick={() => {

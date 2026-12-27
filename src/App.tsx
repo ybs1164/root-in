@@ -95,6 +95,8 @@ import type { Pin } from './types/pin';
 import ToastBar from './components/ToastBar';
 import { useAppTheme } from './hooks/useAppTheme';
 import { useCameraShot } from './hooks/useCameraShot';
+import { usePhotoUpload } from './hooks/usePhotoUpload';
+import { openPingPhotoArchive } from './services/pingPhotoRepository';
 import { useCategorySharing } from './hooks/useCategorySharing';
 import { useGroupMapTaps } from './hooks/useGroupMapTaps';
 import { useGroupSeen } from './hooks/useGroupSeen';
@@ -123,6 +125,7 @@ const ChatList = lazyScreen(() => import('./components/ChatList'));
 const GroupChat = lazyScreen(() => import('./components/GroupChat'));
 const PhotoGallery = lazyScreen(() => import('./components/PhotoGallery'));
 const CameraScreen = lazyScreen(() => import('./components/CameraScreen'));
+const PhotoUploadScreen = lazyScreen(() => import('./components/PhotoUploadScreen'));
 const GroupSendDialog = lazyScreen(() => import('./components/GroupSendDialog'));
 const GroupFormDialog = lazyScreen(() => import('./components/GroupFormDialog'));
 const GroupSettingsDialog = lazyScreen(() => import('./components/GroupSettingsDialog'));
@@ -440,7 +443,9 @@ export default function App() {
     const mine = live?.members.find((m) => m.userId === myId);
     return new Set(mine?.pings.length ? [dateKey()] : []);
   }, [groupList, openGroupId, myId]);
-  const pastGroups = useGroupsOnDay(account.user, openGroupId ? groupDay : null);
+  // Bumped when photos were added to days gone by: the one on screen is read again.
+  const [dayVersion, setDayVersion] = useState(0);
+  const pastGroups = useGroupsOnDay(account.user, openGroupId ? groupDay : null, undefined, dayVersion);
   useEffect(() => {
     if (groupDay && pastGroups.status === 'error') notify('그날 핑을 불러오지 못했어요.');
   }, [groupDay, pastGroups.status, notify]);
@@ -1287,10 +1292,27 @@ export default function App() {
     notify,
   });
 
+  // 사진 추가: photos from the phone's album, onto the days they were taken.
+  const upload = usePhotoUpload({
+    excluded: privacy.excluded,
+    searchService,
+    pins: pinStore.pins,
+    // Straight to the service: one refresh when they're all through, not one a photo.
+    sendPhoto: groupService.sendPhoto.bind(groupService),
+    onSent: () => {
+      groups.refresh();
+      setDayVersion((n) => n + 1);
+    },
+    notify,
+  });
+  // TODAY's older photos, kept outside localStorage, come in once the app is up.
+  useEffect(() => void openPingPhotoArchive(), []);
+
   // Android's back button closes one layer at a time, innermost first.
   useBackButton(() => {
     if (closeTopDialog()) return true;
     if (camera.open) return camera.close(), true;
+    if (upload.step) return upload.askLeave(), true;
     if (gallerySeq !== null) return setGallerySeq(null), true;
     if (galleryTab) return closeGallery(), true;
     if (calendarPhoto) return setCalendarPhoto(null), true;
@@ -1812,6 +1834,7 @@ export default function App() {
             onChat={() => setGroupChat(true)}
             chatUnread={unreadTalk.counts[openGroup.id] ?? 0}
             onCamera={() => camera.openFrom(openGroup.id)}
+            onUpload={() => void upload.openFrom(openGroup.id)}
             onDelete={setPlaceDeleting}
             decorOn={boardOn}
             onDecor={() => setBoardOn((on) => !on)}
@@ -2037,6 +2060,7 @@ export default function App() {
           onPin={startPinning}
           onPeople={() => changeTab('people')}
           onCamera={() => camera.openFrom(null)}
+          onUpload={() => void upload.openFrom(null)}
           onGallery={() => openGallery('my')}
         />
       </div>
@@ -2161,6 +2185,9 @@ export default function App() {
           onSend={camera.send}
           onClose={camera.dropShot}
         />
+      )}
+      {upload.step && (
+        <PhotoUploadScreen upload={upload} groups={groupList} status={groups.status} defaultGroupIds={profile.sendGroups} excluded={privacy.excluded} searchService={searchService} />
       )}
       {settingsOpen && (
         <SettingsScreen

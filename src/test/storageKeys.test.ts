@@ -47,6 +47,7 @@ const KEYS: Record<string, KeyInfo> = {
   'goodroot:ping-photos:v1': { status: 'legacy', what: 'TODAY 핑 사진, 핑마다 한 장', into: 'goodroot:ping-photos:v2' },
   'goodroot:chat-hidden:v1': { status: 'current', what: '그룹 대화에서 나에게만 삭제한 줄 id (이 폰에만)' },
   'goodroot:ping-photos:v2': { status: 'current', what: 'TODAY 핑 사진, 핑마다 쌓임 (이 폰에만)' },
+  'goodroot:ping-photo-archive:v1': { status: 'current', what: 'TODAY 핑 사진 중 오래된 것 (localStorage가 아니라 IndexedDB 이름, 이 폰에만)' },
   'goodroot:anonymous-user-id': { status: 'current', what: '이 기기의 익명 사용자 id (버전 없는 옛 키)' },
   'goodroot:share-display-name': { status: 'current', what: '공유할 때 이름 (버전 없는 옛 키)' },
   'goodroot:analytics-debug': { status: 'current', what: '개발 중 분석 이벤트 콘솔 출력 스위치' },

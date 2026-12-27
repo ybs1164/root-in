@@ -1,3 +1,4 @@
+import { clearPingPhotoArchive } from './pingPhotoRepository';
 const SETTINGS_KEY = 'goodroot:settings:v1';
 
 export interface Settings {
@@ -37,8 +38,8 @@ export function withRecentCategory(settings: Settings, categoryId: string): Sett
   return { ...settings, recentCategoryIds: recent };
 }
 
-/** Removes every app key (프로필 → 탈퇴). */
-export function clearAppData(): void {
+/** Removes every app key, and the archived photos (프로필 → 탈퇴). */
+export async function clearAppData(): Promise<void> {
   try {
     const keys: string[] = [];
     for (let i = 0; i < window.localStorage.length; i += 1) {
@@ -49,4 +50,5 @@ export function clearAppData(): void {
   } catch {
     // Nothing to clear if storage is unavailable.
   }
+  await clearPingPhotoArchive();
 }

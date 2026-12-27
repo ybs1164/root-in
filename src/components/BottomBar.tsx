@@ -1,5 +1,6 @@
 import { CalendarDays, Camera, MapPin, Users, X } from 'lucide-react';
 import GalleryButton from './GalleryButton';
+import PhotoUploadButton from './PhotoUploadButton';
 import { useLayoutEffect, useRef } from 'react';
 import { barSlot, barTurn, type AppTab, type BarButton } from '../domain/appTabs';
 import { CalendarToday } from './icons';
@@ -34,6 +35,8 @@ interface BottomBarProps {
   deleteHot?: boolean;
   /** We Now and TODAY: the big middle button opens the camera screen. */
   onCamera?: () => void;
+  /** We Now and TODAY: 사진 추가, small to the left of the camera. */
+  onUpload?: () => void;
   /** The gallery (every photo in my groups, by day): bottom-right on TODAY, under the calendar. */
   onGallery?: () => void;
 }
@@ -49,7 +52,7 @@ interface BottomBarProps {
  * bottom-right: the calendar (day ⇄ month, ✕ while a ping is picked) over
  * the gallery.
  */
-export default function BottomBar({ tab, today = false, calendarMode, onCalendar, onMap, onPin, onPeople, onDeletePing, deleteHot = false, onCamera, onGallery }: BottomBarProps) {
+export default function BottomBar({ tab, today = false, calendarMode, onCalendar, onMap, onPin, onPeople, onDeletePing, deleteHot = false, onCamera, onUpload, onGallery }: BottomBarProps) {
   const cal = today;
   const map = tab === 'pins';
   // Every move is played from where each button is on screen right now
@@ -164,6 +167,7 @@ export default function BottomBar({ tab, today = false, calendarMode, onCalendar
           </button>
         </>
       )}
+      {onUpload && !map && <PhotoUploadButton className="bar-btn bar-slot-l bar-upload" onOpen={onUpload} />}
       {cal && onGallery && <GalleryButton className="bar-col bar-col--gallery" onOpen={onGallery} />}
       {/* We Now's list has no gallery or 대화 buttons (2026-11-11): those live inside each group's map. */}
       {/* No small camera anywhere in the row: on We Now and TODAY the big middle button is the camera. */}
